@@ -175,3 +175,46 @@ begin
     execute 'grant execute on function ' || f || ' to anon';
   end loop;
 end $$;
+------------------------------------------------------------
+-- 5. DATOS DEL PANEL EN EL SERVIDOR
+--    Plantilla, cuadrante, vacaciones y reglas. Solo se leen
+--    y guardan con la clave de administración.
+------------------------------------------------------------
+create table if not exists public.panel (
+  id int primary key check (id = 1),
+  datos jsonb not null,
+  version bigint not null default 1,
+  actualizado timestamptz not null default now()
+);
+alter table public.panel enable row level security;
+
+create or replace function public.admin_leer_panel(p_clave text) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not hcn_es_admin(p_clave) then raise exception 'No autorizado'; end if;
+  return (select jsonb_build_object('datos', datos, 'version', version, 'actualizado', actualizado) from panel where id = 1);
+end $$;
+
+-- Guarda solo si nadie ha guardado otra versión entretanto (p_version = la que tenía este ordenador)
+create or replace function public.admin_guardar_panel(p_clave text, p_datos jsonb, p_version bigint) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare v bigint; t timestamptz;
+begin
+  if not hcn_es_admin(p_clave) then raise exception 'No autorizado'; end if;
+  select version, actualizado into v, t from panel where id = 1 for update;
+  if not found then
+    insert into panel (id, datos, version) values (1, p_datos, 1) returning version, actualizado into v, t;
+    return jsonb_build_object('ok', true, 'version', v, 'actualizado', t);
+  end if;
+  if p_version is distinct from v then
+    return jsonb_build_object('ok', false, 'version', v, 'actualizado', t);
+  end if;
+  update panel set datos = p_datos, version = version + 1, actualizado = now() where id = 1
+    returning version, actualizado into v, t;
+  return jsonb_build_object('ok', true, 'version', v, 'actualizado', t);
+end $$;
+
+revoke execute on function public.admin_leer_panel(text) from public, authenticated;
+revoke execute on function public.admin_guardar_panel(text, jsonb, bigint) from public, authenticated;
+grant execute on function public.admin_leer_panel(text) to anon;
+grant execute on function public.admin_guardar_panel(text, jsonb, bigint) to anon;

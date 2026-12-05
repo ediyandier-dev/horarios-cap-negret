@@ -66,6 +66,7 @@ html:not(.locked) #gate{display:none}
 .wk button{background:transparent;border-color:rgba(255,255,255,.5);color:#fff}
 .wk strong{font-size:18px;margin:0 6px;white-space:nowrap}
 .tabs{display:flex;gap:4px;overflow-x:auto}
+.syncbar{background:var(--red2);border-left:5px solid var(--warn);border-radius:10px;padding:12px 14px;margin-bottom:14px}.syncbar[hidden]{display:none}.syncbar p{margin:0 0 8px}.syncbar button{margin:4px 6px 0 0}
 .wk .pubbtn{background:#fff;color:var(--red);border-color:#fff;font-weight:700}
 .pubdot[hidden]{display:none}.pubdot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#f59e0b;margin-left:8px;vertical-align:1px}
 .pubinfo{font-size:14px;opacity:.95;flex-basis:100%}
@@ -128,6 +129,7 @@ table.g{border-collapse:separate;border-spacing:0;width:100%;min-width:860px}
 .legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--mut);margin-top:12px}
 </style>
 <main>
+<div id="syncBar" class="syncbar" hidden></div>
 <section id="semana">
   <div class="bar">
     <input id="q" class="grow" type="search" placeholder="Buscar persona…" aria-label="Buscar persona">
@@ -420,7 +422,7 @@ if((S.v||1)<12){S.emps.forEach(e=>{if(e.g==='man')e.off=e.off.filter(d=>d!==5);i
 if(!S.vac)S.vac={days:30,mode:'nat'};if(!S.appUrl)S.appUrl=DEF_URL;S.emps.forEach(e=>{if(!e.vac)e.vac=[]});if((S.v||1)<14)S.v=14;
 if(S.v<15){const O=S.sh.ofi&&S.sh.ofi.O;if(O&&O.s==='08:30'&&O.e==='17:30'){O.e='16:30';O.b=0}S.v=15}
 for(const[g]of GROUPS){if(!S.sh[g])S.sh[g]=JSON.parse(JSON.stringify(DEF_SH[g]));if(!S.min[g])S.min[g]={...DEF_MIN[g]}}
-const save=()=>{try{localStorage.setItem('hcn',JSON.stringify(S));localStorage.setItem('hcn-dirty','1')}catch(_){}if(typeof pubState==='function')pubState()};
+const save=()=>{try{localStorage.setItem('hcn',JSON.stringify(S));localStorage.setItem('hcn-dirty','1');localStorage.setItem('hcn-unsynced','1')}catch(_){}if(typeof pubState==='function')pubState();if(typeof syncSoon==='function')syncSoon()};
 
 const mondayOf=d=>{const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-((x.getDay()+6)%7));return x};
 let mon=mondayOf(new Date());
@@ -665,7 +667,7 @@ const newRecovery=()=>{const r=new Uint32Array(12);crypto.getRandomValues(r);con
 const normRc=c=>c.toUpperCase().replace(/[^A-Z0-9]/g,'');
 async function savePw(pw,keepRc){const a=getAuth()||{};a.s=rnd(16);a.h=await pbk(pw,a.s);let rc=null;
   if(!keepRc){rc=newRecovery();a.rs=rnd(16);a.rh=await pbk(normRc(rc),a.rs)}setAuth(a);return rc}
-function unlockUI(){document.documentElement.classList.remove('locked');try{sessionStorage.setItem('hcn-ok','1')}catch(_){}show(location.hash.slice(1)||cur())}
+function unlockUI(){document.documentElement.classList.remove('locked');try{sessionStorage.setItem('hcn-ok','1')}catch(_){}show(location.hash.slice(1)||cur());if(typeof syncPull==='function')syncPull()}
 function gate(mode){
   const F=$('gF'),E=$('gE');E.textContent='';
   const pwIn=(id,l,ac)=>`<label for="${id}">${l}</label><input id="${id}" type="password" autocomplete="${ac}" required minlength="6">`;
@@ -720,6 +722,34 @@ $('vF').onsubmit=ev=>{ev.preventDefault();let a=$('vA').value,b=$('vB').value;if
 $('vX').onclick=()=>{$('vdlg').hidden=true;renderEmps()};
 $('vdlg').onclick=ev=>{if(ev.target.id==='vdlg'){$('vdlg').hidden=true;renderEmps()}};
 
+// ---------- Panel guardado en el servidor ----------
+const LS=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(_){return null}};
+let syncT=null,syncBusy=false,syncMsg='';
+const srvOn=()=>!!(cfg&&cfg.url&&srvKey());
+function syncInfo(t){syncMsg=t;pubState()}
+function syncSoon(){if(!srvOn())return;clearTimeout(syncT);syncInfo('Guardando…');syncT=setTimeout(syncPush,1500)}
+function adopt(r){S=r.datos;try{localStorage.setItem('hcn',JSON.stringify(S))}catch(_){}LS('hcn-ver',String(r.version));LS('hcn-unsynced',null);
+  const t=tabs.includes(location.hash.slice(1))?location.hash.slice(1):'semana';show(t)}
+function conflict(r){const b=$('syncBar'),t=new Date(r.actualizado);b.hidden=false;
+  b.innerHTML='<p><b>Otra persona ha guardado cambios</b> en el servidor ('+t.getDate()+'/'+(t.getMonth()+1)+' a las '+String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0')+') mientras tú también cambiabas cosas. ¿Con qué versión te quedas?</p>';
+  const a=document.createElement('button');a.textContent='Usar la del servidor (pierdo mis cambios)';a.onclick=async()=>{b.hidden=true;try{adopt(await rpc('admin_leer_panel',{p_clave:srvKey()}));syncInfo('Actualizado con el servidor.')}catch(_){syncInfo('Sin conexión con el servidor.')}};
+  const m=document.createElement('button');m.className='save';m.textContent='Quedarme con la mía (sustituye la del servidor)';m.onclick=()=>{b.hidden=true;LS('hcn-ver',String(r.version));syncPush()};
+  b.append(a,m);syncInfo('Hay un conflicto de versiones: elige arriba.')}
+async function syncPush(){if(!srvOn()||syncBusy)return;syncBusy=true;
+  try{const r=await rpc('admin_guardar_panel',{p_clave:srvKey(),p_datos:S,p_version:+(LS('hcn-ver')||0)});
+    if(r.ok){LS('hcn-ver',String(r.version));LS('hcn-unsynced',null);syncInfo('Guardado en el servidor.')}else conflict(r)}
+  catch(_){syncInfo('Sin conexión: se guardará en el servidor al volver.')}finally{syncBusy=false}}
+async function syncPull(){if(!srvOn()||syncBusy)return;
+  try{const r=await rpc('admin_leer_panel',{p_clave:srvKey()});
+    if(!r){await syncPush();return}
+    const mine=+(LS('hcn-ver')||0),uns=LS('hcn-unsynced')==='1';
+    if(r.version===mine){if(uns)await syncPush();else syncInfo('Al día con el servidor.');return}
+    if(!uns){adopt(r);syncInfo('Datos cargados del servidor.');return}
+    conflict(r)}
+  catch(_){syncInfo('Sin conexión con el servidor.')}}
+setInterval(()=>{if(!document.documentElement.classList.contains('locked')&&LS('hcn-unsynced')!=='1')syncPull()},60000);
+window.addEventListener('online',()=>{if(LS('hcn-unsynced')==='1')syncPush()});
+
 // ---------- Copia de seguridad ----------
 const bkJson=()=>JSON.stringify({app:'horarios-cap-negret',v:1,fecha:new Date().toISOString(),datos:S,servidor:(cfg&&cfg.url)?{url:cfg.url,key:cfg.key}:null});
 const bkMark=()=>{try{localStorage.setItem('hcn-bk',new Date().toISOString())}catch(_){}bkInfo()};
@@ -760,7 +790,7 @@ window.HCN_export=exportWorkers;
 function pubState(){let d=null,t=null;try{d=localStorage.getItem('hcn-dirty');t=localStorage.getItem('hcn-pubt')}catch(_){}
   const dot=$('pubDot'),inf=$('pubInfo');if(!dot)return;dot.hidden=d!=='1';
   if(!cfg||!cfg.url||!srvKey()){inf.textContent='Para publicar, conecta el servidor en Turnos y reglas.';return}
-  const tt=t?new Date(t):null;inf.textContent=(d==='1'?'Hay cambios sin publicar. ':'')+(tt?'Última publicación: '+tt.getDate()+'/'+(tt.getMonth()+1)+' a las '+String(tt.getHours()).padStart(2,'0')+':'+String(tt.getMinutes()).padStart(2,'0'):'Todavía no has publicado.')}
+  const tt=t?new Date(t):null;inf.textContent=(typeof syncMsg==='string'&&syncMsg?'☁ '+syncMsg+' · ':'')+(d==='1'?'Hay cambios sin publicar. ':'')+(tt?'Última publicación: '+tt.getDate()+'/'+(tt.getMonth()+1)+' a las '+String(tt.getHours()).padStart(2,'0')+':'+String(tt.getMinutes()).padStart(2,'0'):'Todavía no has publicado.')}
 $('pubNow').onclick=async()=>{const b=$('pubNow'),inf=$('pubInfo');
   if(!cfg||!cfg.url||!srvKey()){inf.textContent='Primero conecta el servidor en Turnos y reglas.';return}
   b.disabled=true;try{const j=await exportWorkers(8,(k,n)=>{inf.textContent='Preparando horarios… '+k+' de '+n});
@@ -791,7 +821,7 @@ $('srvF').onsubmit=async ev=>{ev.preventDefault();const st=$('srvSt');st.textCon
   try{const ok=await rpc('admin_inicializar',{p_clave:$('srvC').value});
     if(!ok){cfg=old;st.textContent='La clave de administración no coincide con la del servidor.';return}
     try{localStorage.setItem('hcn-chat',JSON.stringify(c));localStorage.setItem('hcn-srv',$('srvC').value)}catch(_){}
-    $('srvC').value='';sb=null;sub=null;st.textContent='Conectado. Pulsa “Publicar horarios” para que los trabajadores vean su horario y puedan enviar solicitudes.';loadSols();pubState()}
+    $('srvC').value='';sb=null;sub=null;st.textContent='Conectado. Pulsa “Publicar horarios” para que los trabajadores vean su horario y puedan enviar solicitudes.';loadSols();pubState();syncPull()}
   catch(err){cfg=old;st.textContent='No se pudo conectar: '+err.message}};
 let SOLS=[],TOK={};
 const TIPO={libre:'Día libre',cambio:'Cambio de horario',vac:'Vacaciones'};
@@ -868,6 +898,7 @@ $('wkLabel').textContent='';
 show(location.hash.slice(1));
 loadSols();
 pubState();
+if(!document.documentElement.classList.contains('locked'))syncPull();
 }
 </script>
 </body>
