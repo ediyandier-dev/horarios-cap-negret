@@ -68,5 +68,5 @@ Pendiente para una versión futura (se quitó para que nadie pueda escribir haci
 - `index.html` — la app completa (HTML, CSS y JavaScript en un solo archivo).
 - `logo.svg` — logo de Cap Negret en vectorial (nítido a cualquier tamaño).
 - `manifest.webmanifest`, `icon-*.png`, `apple-touch-icon.png` y `favicon.png` — iconos para instalarla en el móvil.
-- `supabase.sql` — tabla y permisos del chat para Supabase.
+- `supabase.sql` — tablas y funciones del servidor (solicitudes, horarios publicados y panel).
 - `.nojekyll` — para que GitHub Pages sirva los archivos tal cual.
