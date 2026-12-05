@@ -118,7 +118,10 @@ table.g{border-collapse:separate;border-spacing:0;width:100%;min-width:860px}
 .c.L{color:var(--mut);font-weight:500;font-size:14px;border-style:dashed}
 .c.D{color:var(--red);font-weight:600;font-size:12px;border-style:dashed;border-color:var(--red);white-space:normal;text-align:center}
 .c.cv{background:light-dark(#fff7e6,#3a2a10);border:2px dashed var(--warn);font-size:16px}.c.cv small{color:var(--warn);font-weight:600}
-.c.V,.c.B{background:var(--card);font-size:14px}
+.c.V,.c.K{background:var(--card);font-size:14px}
+.c.C,.c.F{background:#e8f5ec;color:#1f6f3e;font-size:13px;font-weight:600;white-space:normal;text-align:center}
+th .fe{display:block;color:var(--red);font-size:11px;font-weight:700}
+.c small.xt{color:var(--red);font-weight:700}
 .c.ov::after{content:"";position:absolute;top:4px;right:4px;width:7px;height:7px;border-radius:50%;background:var(--ink)}
 .c.bad{outline:3px solid var(--warn);outline-offset:-3px}
 .tag{display:inline-block;margin-left:6px;font:600 11px/1 Archivo,sans-serif;padding:3px 6px;border-radius:99px;background:var(--red2);color:var(--red);vertical-align:2px}
@@ -230,6 +233,24 @@ table.g{border-collapse:separate;border-spacing:0;width:100%;min-width:860px}
   <p class="hint">En cada turno: hora de entrada, hora de salida y minutos de pausa que no cuentan como trabajo (por ejemplo, la hora de comer). Horas de salida y días libres son una suposición inicial: ajústalas a lo real. Todo se guarda en este navegador.</p>
   <div class="box" style="margin-bottom:14px"><h3>Días que trabaja cada departamento</h3><div id="openD"></div></div>
   <div class="sh" id="shB"></div>
+  <div class="box" style="margin-top:18px;max-width:520px"><h3>Festivos</h3>
+    <p class="hint" style="margin:0 0 10px">Se trabajan con normalidad. Quien trabaja un festivo gana un día libre que la app le pone sola más adelante, en un día en que su puesto quede cubierto.</p>
+    <ul id="fsL" style="list-style:none;padding:0;margin:0 0 10px;display:grid;gap:6px;max-height:320px;overflow:auto"></ul>
+    <form id="fsF" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:end">
+      <label style="font-size:13px">Fecha<input id="fsD" type="date" required style="width:100%"></label>
+      <label style="font-size:13px">Nombre<input id="fsN" type="text" required style="width:100%" placeholder="Ej.: festivo local"></label>
+      <button class="save" style="grid-column:1/-1">Añadir festivo</button>
+    </form>
+    <p class="hint">Cargados: nacionales y de la Comunitat Valenciana 2027 (Decreto 42/2026, DOGV 25/03/2026) y locales de La Nucía 2027 (DOGV 04/12/2026). Cada año añade los nuevos.</p>
+  </div>
+  <div class="box" style="margin-top:18px;max-width:520px"><h3>Bolsa de horas</h3>
+    <div class="setup">
+      <label for="bOn">Compensar horas y festivos automáticamente</label><select id="bOn" style="width:100%"><option value="1">Sí</option><option value="0">No</option></select>
+      <label for="bIni">Contar desde la semana del</label><input id="bIni" type="date">
+      <label for="bH">Horas por semana</label><input id="bH" type="number" min="1" max="60" step="0.5">
+    </div>
+    <p class="hint">Suma lo trabajado cada semana y resta las horas por semana. Vacaciones, bajas y compensaciones de festivo cuentan como trabajadas. Si a alguien se le debe un turno o un festivo, la app le pone un día de compensación; si él debe un turno, le pone un turno extra en un día libre (nunca el domingo ni su fin de semana libre, y con 12 h de descanso). Si cambias días pasados, las semanas siguientes se reajustan.</p>
+  </div>
   <div class="box" style="margin-top:18px;max-width:520px"><h3>Vacaciones y solicitudes</h3>
     <div class="setup">
       <label for="vDays">Días de vacaciones al año</label><input id="vDays" type="number" min="0" max="60">
@@ -329,7 +350,11 @@ const DEF_SH={
 };
 const DEF_MIN={cho:{A:2},log:{M:1,T:1},ofi:{},enc:{M:1,T:1},lav:{M:0,T:0},man:{M:1}};
 const DEF_OPEN={cho:[1,1,1,1,1,1,0],log:[1,1,1,1,1,1,0],ofi:[1,1,1,1,1,0,0],enc:[1,1,1,1,1,1,1],lav:[1,1,1,1,1,1,1],man:[1,1,1,1,1,1,0]};
-const ABS={L:'Libre',D:'Descanso doble',V:'Vacaciones',B:'Baja'};
+const ABS={L:'Libre',D:'Descanso doble',V:'Vacaciones',K:'Baja',C:'Compensación',F:'Compensa festivo'};
+// Festivos oficiales: nacionales y Comunitat Valenciana 2027 (Decreto 42/2026, DOGV 25/03/2026); locales de La Nucía 2027 (DOGV 04/12/2026)
+const FEST_DEF=[['2026-12-08','Inmaculada Concepción'],['2026-12-25','Navidad'],['2027-01-01','Año Nuevo'],['2027-01-06','Reyes'],['2027-03-19','San José'],['2027-03-26','Viernes Santo'],['2027-03-29','Lunes de Pascua'],['2027-04-05','Sant Vicent Ferrer (local La Nucía)'],['2027-05-01','Fiesta del Trabajo'],['2027-08-17',"Festes d'Agost (local La Nucía)"],['2027-10-09','Día de la Comunitat Valenciana'],['2027-10-12','Fiesta Nacional'],['2027-11-01','Todos los Santos'],['2027-12-06','Día de la Constitución'],['2027-12-08','Inmaculada Concepción'],['2027-12-25','Navidad']].map(([d,n])=>({d,n}));
+function monKeyOf(dt){const x=new Date(dt.getFullYear(),dt.getMonth(),dt.getDate());x.setDate(x.getDate()-((x.getDay()+6)%7));return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')}
+function mig17(){if((S.v||1)>=17)return;S.fest=S.fest||FEST_DEF.map(x=>({...x}));S.bolsa=S.bolsa||{on:1,ini:monKeyOf(new Date()),h:40};S.emps.forEach(e=>{e.baja=e.baja||[]});for(const k in S.ov){if(S.ov[k]==='B'){const id=k.split('|')[1],e=S.emps.find(x=>x.id===id);if(!e||e.g!=='cho')S.ov[k]='K'}}S.v=17}
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9);
 
@@ -349,7 +374,7 @@ function seed(){
   for(let k=1;k<=37;k++)add('Lavandero '+k,'lav','rota','M',[(k-1)%4,(k-1)%4+1]);
   add('Mantenimiento','man','fijo','M',[6]);
   const L=n=>e.find(x=>x.n===n);L('Lavandero 1').cub=['enc'];L('Lavandero 2').cub=['enc'];L('Lavandero 3').cub=['enc','man'];e.forEach(x=>{if(x.g==='ofi')x.cub=['log']});L('Lavandero 4').cub=['enc'];L('Lavandero 5').cub=['man'];L('Lavandero 6').cub=['enc','man'];for(const k of[1,3,6]){const x=L('Lavandero '+k);x.m='fijo';x.f='M'}const l2=L('Lavandero 2');l2.m='fijo';l2.f='T';
-  return {v:16,vac:{days:30,mode:'nat',phone:''},dbl:{on:1,day:5},dblG:{cho:{on:1,day:5,cyc:4},log:{on:1,day:5,cyc:4},lav:{on:1,mode:'finde',cyc:6},man:{on:1,day:5,cyc:4}},minCam:1,emps:e,sh:JSON.parse(JSON.stringify(DEF_SH)),min:JSON.parse(JSON.stringify(DEF_MIN)),openG:JSON.parse(JSON.stringify(DEF_OPEN)),ov:{}};
+  return {v:17,fest:FEST_DEF.map(x=>({...x})),bolsa:{on:1,ini:monKeyOf(new Date()),h:40},vac:{days:30,mode:'nat',phone:''},dbl:{on:1,day:5},dblG:{cho:{on:1,day:5,cyc:4},log:{on:1,day:5,cyc:4},lav:{on:1,mode:'finde',cyc:6},man:{on:1,day:5,cyc:4}},minCam:1,emps:e,sh:JSON.parse(JSON.stringify(DEF_SH)),min:JSON.parse(JSON.stringify(DEF_MIN)),openG:JSON.parse(JSON.stringify(DEF_OPEN)),ov:{}};
 }
 let S;
 try{S=JSON.parse(localStorage.getItem('hcn'))}catch(_){}
@@ -386,9 +411,9 @@ if((S.v||1)<12){S.emps.forEach(e=>{if(e.g==='man')e.off=e.off.filter(d=>d!==5);i
 {const used=new Set();let ch=false;S.emps.forEach(e=>{while(!e.code||used.has(e.code)){e.code=newCode();ch=true}used.add(e.code)});if(ch)try{localStorage.setItem('hcn',JSON.stringify(S))}catch(_){}}
 if(!S.vac)S.vac={days:30,mode:'nat'};if(!S.appUrl)S.appUrl=DEF_URL;S.emps.forEach(e=>{if(!e.vac)e.vac=[]});if((S.v||1)<14)S.v=14;
 if(S.v<15){const O=S.sh.ofi&&S.sh.ofi.O;if(O&&O.s==='08:30'&&O.e==='17:30'){O.e='16:30';O.b=0}S.v=15}
-mig16();
+mig16();mig17();
 for(const[g]of GROUPS){if(!S.sh[g])S.sh[g]=JSON.parse(JSON.stringify(DEF_SH[g]));if(!S.min[g])S.min[g]={...DEF_MIN[g]}}
-const save=()=>{try{localStorage.setItem('hcn',JSON.stringify(S));localStorage.setItem('hcn-dirty','1');localStorage.setItem('hcn-unsynced','1')}catch(_){}if(typeof pubState==='function')pubState();if(typeof syncSoon==='function')syncSoon()};
+const save=()=>{SV++;try{localStorage.setItem('hcn',JSON.stringify(S));localStorage.setItem('hcn-dirty','1');localStorage.setItem('hcn-unsynced','1')}catch(_){}if(typeof pubState==='function')pubState();if(typeof syncSoon==='function')syncSoon()};
 
 const mondayOf=d=>{const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-((x.getDay()+6)%7));return x};
 let mon=mondayOf(new Date());
@@ -409,12 +434,50 @@ function vacDates(e,year){
   return [...out].sort();
 }
 
-function plan(M=mon){
+// ---------- Caché de semanas y bolsa de horas ----------
+let SV=0,PC={s:null,v:-1,p:{},b:{},x:{},f:null};
+function pcOk(){if(PC.s!==S||PC.v!==SV)PC={s:S,v:SV,p:{},b:{},x:{},f:null}}
+const onBaja=(e,ds)=>(e.baja||[]).some(([a,b])=>ds>=a&&ds<=b);
+const parseK=k=>new Date(+k.slice(0,4),+k.slice(5,7)-1,+k.slice(8,10));
+function isFest(k){pcOk();if(!PC.f)PC.f=new Set((S.fest||[]).map(x=>x.d));return PC.f.has(k)}
+const bolsaOn=()=>!!(S.bolsa&&S.bolsa.on&&S.bolsa.ini);
+function nWork(e){let n=0;for(let d=0;d<7;d++)if(S.openG[e.g][d]&&!e.off.includes(d))n++;return n||5}
+function hDef(e){const sh=S.sh[e.g];if(e.m==='fijo'&&sh[e.f])return dur(sh[e.f]);const v=Object.values(sh);return v.reduce((t,x)=>t+dur(x),0)/v.length}
+// Lo que suma o resta una semana: horas trabajadas (vacaciones, bajas y compensación de festivo cuentan como trabajadas) menos las horas semanales; festivos trabajados suman un día
+function wDelta(e,row,M){const tg=+S.bolsa.h||40,cr=tg/nWork(e);let h=-tg,f=0;
+  row.forEach((c,d)=>{const s=shOf(e,c);if(s){h+=dur(s);if(isFest(key(addD(M,d))))f++}else if(c==='F')h+=hDef(e);else if((c==='V'||c==='K')&&S.openG[e.g][d]&&!e.off.includes(d))h+=cr;if(c==='F')f--});return{h,f}}
+// Saldo de cada persona al empezar la semana M
+function bolsaAt(M){pcOk();if(!bolsaOn())return{};const K=key(M),ini=S.bolsa.ini;if(K<=ini)return{};if(PC.b[K])return PC.b[K];
+  let W=parseK(ini),B={};
+  for(let i=0;i<600&&key(W)<K;i++){const nx=addD(W,7);if(PC.b[key(nx)]){W=nx;B=PC.b[key(nx)];continue}
+    const P=plan(W),nb={};for(const e of S.emps){const o=B[e.id]||{h:0,f:0},dl=wDelta(e,P[e.id],W);nb[e.id]={h:o.h+dl.h,f:o.f+dl.f}}
+    W=nx;B=nb;PC.b[key(W)]=B}
+  return B}
+const xMeta=(K,id,d)=>((PC.x[K]||{})[id+'|'+d]);
+function autoBolsa(P,M,wk,K){if(!bolsaOn()||K<=S.bolsa.ini)return;const B=bolsaAt(M),X={};PC.x[K]=X;
+  let base=check(P).al.length;const L=S.emps,n=L.length,st=n?((wk%n)+n)%n:0;
+  const offN=(g,d)=>S.emps.filter(x=>x.g===g&&!shOf(x,P[x.id][d])).length;
+  for(let j=0;j<n;j++){const e=L[(st+j)%n],b=B[e.id];if(!b)continue;const hd=hDef(e),row=P[e.id];
+    if(row.some(c=>c==='V'||c==='K'))continue;
+    const ovd=d=>!!S.ov[K+'|'+e.id+'|'+d],rest=d=>(d>0&&/^[LD]$/.test(row[d-1]))||(d<6&&/^[LD]$/.test(row[d+1]));
+    if(b.f>=1||b.h>=hd-0.01){const code=b.f>=1?'F':'C';
+      const ds=[0,1,2,3,4,5,6].filter(d=>S.sh[e.g][row[d]]&&!ovd(d)&&!isFest(key(addD(M,d)))).sort((a,c)=>(offN(e.g,a)-offN(e.g,c))||((rest(c)?1:0)-(rest(a)?1:0)));
+      for(const d of ds){const Q={};for(const id in P)Q[id]=P[id].slice();Q[e.id][d]=code;cover(Q,wk,K);const n2=check(Q).al.length;
+        if(n2<=base){for(const id in Q)P[id]=Q[id];X[e.id+'|'+d]=code;base=n2;break}}
+    }else if(b.h<=-hd+0.01){
+      if(row.filter(c=>shOf(e,c)).length>=6)continue;
+      const own=e.m==='fijo'&&S.sh[e.g][e.f]?e.f:(row.find(c=>S.sh[e.g][c])||Object.keys(S.sh[e.g])[0]);
+      for(const d of[0,1,2,3,4,5]){if(row[d]!=='L'||ovd(d)||!S.openG[e.g][d])continue;if(!restOK(e,P,d,S.sh[e.g][own]))continue;row[d]=own;X[e.id+'|'+d]='X';break}
+    }}
+}
+function plan(M=mon){pcOk();const K=key(M);if(PC.p[K])return PC.p[K];const P=planW(M);PC.p[K]=P;return P}
+function planW(M){
   const wk=wkNum(M),K=key(M),P={};
   for(const[g]of GROUPS){
     const list=S.emps.filter(e=>e.g===g);
     list.forEach((e,i)=>{
       P[e.id]=DS.map((_,d)=>{
+        if(onBaja(e,key(addD(M,d))))return'K';
         if(onVac(e,key(addD(M,d))))return'V';
         const db=S.dblG[g],cy=(db&&db.cyc)||4,mine=db&&db.on&&((wk%cy)+cy)%cy===dblSlot(e,i,cy);
         if(!S.openG[g][d])return'L';
@@ -437,6 +500,7 @@ function plan(M=mon){
   }
   for(const e of S.emps)for(let d=0;d<7;d++){const o=S.ov[K+'|'+e.id+'|'+d];if(o)P[e.id][d]=o}
   cover(P,wk,K);
+  autoBolsa(P,M,wk,K);
   return P;
 }
 // Quién puede cubrir qué (círculo laboral): lavanderos → encargadas y mantenimiento; encargado de chóferes y oficina → logística
@@ -507,19 +571,20 @@ function cell(e,code,d,P,bad,K){
   const sh=shOf(e,code),ov=S.ov[K+'|'+e.id+'|'+d]?' ov':'',b=bad.has(e.id+'|'+d)?' bad':'';
   if(sh&&isCov(code)){const g2=code.split(':')[0];return`<div class="c cv${ov}${b}" tabindex="0" role="button" data-e="${e.id}" data-d="${d}" aria-label="${esc(DAYS[d]+', '+e.n)}: cubre ${GN[g2]} de ${sh.s} a ${sh.e}">${sh.s}<small>cubre ${GN[g2].split(' ')[0]}</small></div>`}
   const lbl=DAYS[d]+', '+e.n;
-  if(sh){const i=Object.keys(S.sh[e.g]).indexOf(code);return`<div class="c s${Math.min(i,1)}${ov}${b}" tabindex="0" role="button" data-e="${e.id}" data-d="${d}" aria-label="${esc(lbl)}: ${sh.s} a ${sh.e}">${sh.s}<small>a ${sh.e}</small></div>`}
+  if(sh){const i=Object.keys(S.sh[e.g]).indexOf(code),xt=xMeta(K,e.id,d)==='X';return`<div class="c s${Math.min(i,1)}${ov}${b}" tabindex="0" role="button" data-e="${e.id}" data-d="${d}" aria-label="${esc(lbl)}: ${sh.s} a ${sh.e}${xt?', turno extra para recuperar horas':''}">${sh.s}${xt?'<small class="xt">extra</small>':`<small>a ${sh.e}</small>`}</div>`}
   return`<div class="c ${code}${ov}${b}" tabindex="0" role="button" data-e="${e.id}" data-d="${d}" aria-label="${esc(lbl)}: ${ABS[code]||code}">${ABS[code]||code}</div>`;
 }
 
 function dur(sh){let a=mins(sh.s),b=mins(sh.e);if(b<=a)b+=1440;return(b-a-(sh.b||0))/60}
-function avgMap(){const A={},N=12;for(let w=0;w<N;w++){const P=plan(addD(mon,7*w));for(const e of S.emps)A[e.id]=(A[e.id]||0)+hrs(e,P[e.id])/N}return A}
+function avgMap(){const A={},N=12,tg=(S.bolsa&&+S.bolsa.h)||40;for(let w=0;w<N;w++){const M=addD(mon,7*w),P=plan(M);for(const e of S.emps)A[e.id]=(A[e.id]||0)+(tg+wDelta(e,P[e.id],M).h)/N}return A}
 function hrs(e,row){return row.reduce((t,c)=>{const s=shOf(e,c);return t+(s?dur(s):0)},0)}
+function saldoTxt(b){const h=Math.round(b.h*10)/10,p=[];if(Math.abs(h)>=0.1)p.push((h>0?'Se le deben ':'Debe ')+fh(Math.abs(h)));if(b.f>0)p.push(b.f+(b.f===1?' festivo por librar':' festivos por librar'));return p.length?p.join(' · '):'Al día'}
 const fh=h=>(Math.round(h*10)/10).toString().replace('.',',')+' h';
 function renderGrid(){
   const P=plan(),AV=avgMap(),{bad,al,cov,cam}=check(P),K=key(mon),q=$('q').value.trim().toLowerCase(),fg=$('fg').value;
   $('wkLabel').textContent='Semana del '+fmt(mon)+' al '+fmt(addD(mon,6))+' '+addD(mon,6).getFullYear();
   $('alerts').innerHTML=al.slice(0,12).map(a=>`<li>${a}</li>`).join('')+(al.length>12?`<li>…y ${al.length-12} avisos más</li>`:'');
-  let h='<thead><tr><th class="n">Persona</th>'+DS.map((_,d)=>`<th>${DAYS[d].slice(0,3)}<b>${addD(mon,d).getDate()}</b></th>`).join('')+'<th>Horas<b>semana</b></th><th>Media<b>12 sem.</b></th></tr></thead><tbody>';
+  let h='<thead><tr><th class="n">Persona</th>'+DS.map((_,d)=>`<th>${DAYS[d].slice(0,3)}<b>${addD(mon,d).getDate()}</b>${isFest(key(addD(mon,d)))?'<span class="fe">Festivo</span>':''}</th>`).join('')+'<th>Horas<b>semana</b></th><th>Media<b>12 sem.</b></th></tr></thead><tbody>';
   for(const[g,gn]of GROUPS){
     if(fg&&fg!==g)continue;
     const list=S.emps.filter(e=>e.g===g&&(!q||e.n.toLowerCase().includes(q)));
@@ -565,7 +630,7 @@ function renderWho(){
   if(cur&&S.emps.some(e=>e.id===cur))sel.value=cur;
   const e=S.emps.find(x=>x.id===sel.value);if(!e)return;
   const P=plan()[e.id];
-  $('whoDays').innerHTML=P.map((c,d)=>{const s=shOf(e,c);return`<li><span class="d">${DAYS[d]} ${addD(mon,d).getDate()}</span>${s?`<span class="t">${s.s} – ${s.e}<small>${isCov(c)?'Cubre '+GN[c.split(':')[0]]+' · ':''}${esc(s.l)}</small></span>`:`<span class="t off">${ABS[c]||c}</span>`}</li>`}).join('')+`<li><span class="d">Total semana</span><span class="t">${fh(hrs(e,P))}</span></li>`+(()=>{const av=avgMap()[e.id],ex=(av-40)*52;return`<li><span class="d">Media</span><span class="t">${fh(av)}<small>${ex>0.5?'A compensar al año: unas '+fh(ex)+' (vacaciones o días libres)':'Sin horas extra que compensar'}</small></span></li>`})();
+  $('whoDays').innerHTML=P.map((c,d)=>{const s=shOf(e,c);return`<li><span class="d">${DAYS[d]} ${addD(mon,d).getDate()}${isFest(key(addD(mon,d)))?' · Festivo':''}</span>${s?`<span class="t">${s.s} – ${s.e}<small>${isCov(c)?'Cubre '+GN[c.split(':')[0]]+' · ':''}${esc(s.l)}</small></span>`:`<span class="t off">${ABS[c]||c}</span>`}</li>`}).join('')+`<li><span class="d">Total semana</span><span class="t">${fh(hrs(e,P))}</span></li>`+(()=>{const av=avgMap()[e.id],ex=(av-40)*52;return`<li><span class="d">Media</span><span class="t">${fh(av)}<small>${bolsaOn()?'Contando vacaciones, bajas y compensaciones':ex>0.5?'A compensar al año: unas '+fh(ex)+' (vacaciones o días libres)':'Sin horas extra que compensar'}</small></span></li>`})()+(()=>{if(!bolsaOn())return'';const b=bolsaAt(addD(mon,7))[e.id]||{h:0,f:0};return`<li><span class="d">Bolsa al acabar la semana</span><span class="t">${saldoTxt(b)}<small>La app lo compensa sola: día libre si se le debe un turno, turno extra si lo debe él.</small></span></li>`})();
   $('copyMsg').textContent='';
 }
 $('who').onchange=renderWho;
@@ -587,7 +652,7 @@ function renderEmps(){
 <td>${e.g==='cho'?`<select data-k="v" aria-label="Carné"><option value="cf"${e.v==='cf'?' selected':''}>Camión y furgoneta</option><option value="f"${e.v!=='cf'?' selected':''}>Solo furgoneta</option></select><label style="display:block;white-space:nowrap;margin-top:4px"><input type="checkbox" data-k="jefe"${e.jefe?' checked':''}> Encargado</label>`:''}</td>
 <td class="o"><div class="offs">${DS.map((l,d)=>`<button type="button" data-off="${d}" aria-pressed="${e.off.includes(d)}" aria-label="Libre ${DAYS[d]}">${l}</button>`).join('')}</div></td>
 <td class="o"><div class="offs">${allowT(e).length?allowT(e).map(g=>`<button type="button" data-cub="${g}" aria-pressed="${(e.cub||[]).includes(g)}" aria-label="Puede cubrir ${GN[g]}"${g==='man'?' title="Márcalo solo en lavanderos hombres"':''}>${CUBL[g]}${g==='man'?' ♂':''}</button>`).join(''):'<span style="color:#888">—</span>'}</div></td>
-<td><button type="button" data-vac="1" style="white-space:nowrap">Vacaciones · ${vacDates(e,new Date().getFullYear()).length}/${S.vac.days}</button> <button type="button" class="del" data-del="1">Quitar</button></td></tr>`}).join('');
+<td><button type="button" data-baja="1" style="white-space:nowrap">Bajas${(e.baja||[]).length?' · '+(e.baja||[]).length:''}</button> <button type="button" data-vac="1" style="white-space:nowrap">Vacaciones · ${vacDates(e,new Date().getFullYear()).length}/${S.vac.days}</button> <button type="button" class="del" data-del="1">Quitar</button></td></tr>`}).join('');
 }
 $('empB').addEventListener('change',ev=>{
   const tr=ev.target.closest('tr'),e=S.emps.find(x=>x.id===tr.dataset.id),k=ev.target.dataset.k;
@@ -602,6 +667,7 @@ $('empB').addEventListener('change',ev=>{
 $('empB').addEventListener('click',ev=>{
   const b=ev.target.closest('button');if(!b)return;const tr=b.closest('tr'),e=S.emps.find(x=>x.id===tr.dataset.id);
   if(b.dataset.vac){openVac(e);return}
+  if(b.dataset.baja){openVac(e,'baja');return}
   if(b.dataset.regen){if(b.dataset.sure){const used=new Set(S.emps.map(x=>x.code));let c;do c=newCode();while(used.has(c));e.code=c;save();renderEmps();$('pubSt').textContent='Código nuevo para '+e.n+': '+c+'. Genera y sube horarios.json para que el antiguo deje de funcionar.';return}else{b.dataset.sure=1;b.textContent='¿Seguro?';return}}
   if(b.dataset.cub){const g=b.dataset.cub;e.cub=e.cub||[];e.cub=e.cub.includes(g)?e.cub.filter(x=>x!==g):[...e.cub,g];b.setAttribute('aria-pressed',e.cub.includes(g))}
   if(b.dataset.off){const d=+b.dataset.off;e.off=e.off.includes(d)?e.off.filter(x=>x!==d):[...e.off,d];b.setAttribute('aria-pressed',e.off.includes(d))}
@@ -617,11 +683,19 @@ function dblHtml(g){const o=S.dblG[g],gn=GN[g];
   return`<div class="row2" data-g="${g}" data-c="dbl" style="flex-wrap:wrap">Descanso doble: <select data-f="dbl" aria-label="Descanso doble ${gn}">${opts.map(([v,l])=>`<option value="${v}"${o.on&&(o.mode==='finde'||o.day===+v)?' selected':''}>${l}</option>`).join('')}<option value="off"${o.on?'':' selected'}>Desactivado</option></select> cada <input type="number" min="2" max="12" data-f="cyc" value="${o.cyc||4}" aria-label="Cada cuántas semanas ${gn}"> semanas</div>`}
 function renderShifts(){
   bkInfo();
+  renderFest();$('bOn').value=S.bolsa&&S.bolsa.on?'1':'0';$('bIni').value=S.bolsa?S.bolsa.ini:'';$('bH').value=S.bolsa?S.bolsa.h:40;
   $('vDays').value=S.vac.days;$('vMode').value=S.vac.mode;$('vUrl').value=S.appUrl;
   if(cfg&&cfg.url){$('srvU').value=cfg.url;$('srvK').value=cfg.key;$('srvSt').textContent=srvKey()?'Conectado.':'Falta la clave de administración del servidor.'}
   $('openD').innerHTML=GROUPS.map(([g,gn])=>`<div class="row2" style="flex-wrap:wrap;margin-bottom:8px"><span style="flex:0 0 12em">${gn}</span><div class="offs">${DS.map((l,d)=>`<button type="button" data-g="${g}" data-d="${d}" aria-pressed="${!!S.openG[g][d]}" aria-label="${gn} trabaja ${DAYS[d]}">${l}</button>`).join('')}</div></div>`).join('');
   $('shB').innerHTML=GROUPS.map(([g,gn])=>`<div class="box"><h3>${gn}</h3>${Object.entries(S.sh[g]).map(([c,s])=>`<div class="row" data-g="${g}" data-c="${c}"><b class="rl">Turno ${esc(s.l.toLowerCase())}</b><label class="cap">Entrada<input type="time" data-f="s" value="${s.s}" aria-label="${gn} ${esc(s.l)} entrada"></label><label class="cap">Salida<input type="time" data-f="e" value="${s.e}" aria-label="${gn} ${esc(s.l)} salida"></label><label class="cap">Pausa (min)<input type="number" min="0" max="180" step="5" data-f="b" value="${s.b||0}" aria-label="${gn} ${esc(s.l)} minutos de pausa"></label></div>`+(g==='ofi'?'':`<div class="row2" data-g="${g}" data-c="${c}">Mínimo a las ${s.s}: <input type="number" min="0" max="60" data-f="min" value="${(S.min[g]||{})[c]||0}" aria-label="Mínimo ${gn} ${esc(s.l)}"></div>`)).join('')}${S.dblG[g]?dblHtml(g):''}${g==='cho'?`<div class="row2" data-g="cho" data-c="cam">Mínimo con carné de camión cada día: <input type="number" min="0" max="20" data-f="cam" value="${S.minCam||0}" aria-label="Mínimo con carné de camión"></div>`:''}</div>`).join('');
 }
+function renderFest(){const L=(S.fest||[]).slice().sort((a,b)=>a.d<b.d?-1:1),t=key(new Date());
+  $('fsL').innerHTML=L.length?L.map(f=>`<li style="display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--card);border-radius:10px;padding:6px 10px${f.d<t?';opacity:.55':''}"><span><b>${fdate(f.d)}</b> · ${DAYS[(parseK(f.d).getDay()+6)%7].toLowerCase()} · ${esc(f.n)}</span><button type="button" data-fd="${f.d}" class="del" style="min-height:36px">Quitar</button></li>`).join(''):'<li class="hint">Sin festivos.</li>'}
+$('fsL').onclick=ev=>{const b=ev.target.closest('[data-fd]');if(!b)return;S.fest=(S.fest||[]).filter(f=>f.d!==b.dataset.fd);save();renderFest()};
+$('fsF').onsubmit=ev=>{ev.preventDefault();const d=$('fsD').value,n=$('fsN').value.trim();if(!d||!n)return;S.fest=(S.fest||[]).filter(f=>f.d!==d);S.fest.push({d,n});save();ev.target.reset();renderFest()};
+$('bOn').onchange=ev=>{S.bolsa=S.bolsa||{h:40};S.bolsa.on=ev.target.value==='1'?1:0;if(!S.bolsa.ini)S.bolsa.ini=monKeyOf(new Date());save()};
+$('bIni').onchange=ev=>{if(!ev.target.value)return;S.bolsa.ini=monKeyOf(parseK(ev.target.value));ev.target.value=S.bolsa.ini;save()};
+$('bH').onchange=ev=>{S.bolsa.h=Math.max(1,Math.min(60,+ev.target.value||40));ev.target.value=S.bolsa.h;save()};
 $('vDays').onchange=ev=>{S.vac.days=Math.max(0,+ev.target.value||0);save()};
 $('vMode').onchange=ev=>{S.vac.mode=ev.target.value;save()};
 $('vUrl').onchange=ev=>{S.appUrl=ev.target.value.trim()||DEF_URL;save()};
@@ -687,14 +761,17 @@ $('pwF').onsubmit=async ev=>{ev.preventDefault();const st=$('pwSt'),a=getAuth();
 // ---------- Vacaciones ----------
 let vE=null;
 const fdate=k=>{const[y,m,d]=k.split('-');return +d+' '+['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'][+m-1]+' '+y};
-function renderVac(){const e=vE,y=new Date().getFullYear(),vd=vacDates(e,y),today=key(new Date());
+let vM='vac';const vArr=()=>vM==='baja'?(vE.baja=vE.baja||[]):(vE.vac=vE.vac||[]);
+function renderVac(){if(vM==='baja')return renderBaja();const e=vE,y=new Date().getFullYear(),vd=vacDates(e,y),today=key(new Date());
   $('vT').textContent='Vacaciones de '+e.n;
   $('vS').textContent=y+': '+vd.length+' de '+S.vac.days+' días '+(S.vac.mode==='lab'?'laborables':'naturales')+' asignados · '+vd.filter(k=>k<=today).length+' disfrutados · quedan '+Math.max(0,S.vac.days-vd.length)+' por asignar';
   $('vL').innerHTML=e.vac.length?e.vac.map(([a,b],i)=>`<li style="display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--card);border-radius:10px;padding:6px 10px"><span>${fdate(a)} → ${fdate(b)}</span><button type="button" data-i="${i}" class="del" style="min-height:36px">Quitar</button></li>`).join(''):'<li class="hint">Sin periodos de vacaciones.</li>';
   $('vE').textContent=vd.length>S.vac.days?'Atención: pasa de los '+S.vac.days+' días del año.':'';}
-function openVac(e){vE=e;renderVac();$('vdlg').hidden=false;$('vA').focus()}
-$('vL').onclick=ev=>{const b=ev.target.closest('[data-i]');if(!b)return;vE.vac.splice(+b.dataset.i,1);save();renderVac()};
-$('vF').onsubmit=ev=>{ev.preventDefault();let a=$('vA').value,b=$('vB').value;if(!a||!b)return;if(b<a)[a,b]=[b,a];vE.vac.push([a,b]);vE.vac.sort((x,y)=>x[0]<y[0]?-1:1);save();ev.target.reset();renderVac()};
+function renderBaja(){const e=vE,L=vArr();$('vT').textContent='Bajas de '+e.n;$('vS').textContent='Los días de baja no restan vacaciones y cuentan como trabajados en la bolsa. La app busca quién cubre.';
+  $('vL').innerHTML=L.length?L.map(([a,b],i)=>`<li style="display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--card);border-radius:10px;padding:6px 10px"><span>${fdate(a)} → ${fdate(b)}</span><button type="button" data-i="${i}" class="del" style="min-height:36px">Quitar</button></li>`).join(''):'<li class="hint">Sin bajas.</li>';$('vE').textContent=''}
+function openVac(e,m='vac'){vE=e;vM=m;renderVac();$('vdlg').hidden=false;$('vA').focus()}
+$('vL').onclick=ev=>{const b=ev.target.closest('[data-i]');if(!b)return;vArr().splice(+b.dataset.i,1);save();renderVac()};
+$('vF').onsubmit=ev=>{ev.preventDefault();let a=$('vA').value,b=$('vB').value;if(!a||!b)return;if(b<a)[a,b]=[b,a];vArr().push([a,b]);vArr().sort((x,y)=>x[0]<y[0]?-1:1);save();ev.target.reset();renderVac()};
 $('vX').onclick=()=>{$('vdlg').hidden=true;renderEmps()};
 $('vdlg').onclick=ev=>{if(ev.target.id==='vdlg'){$('vdlg').hidden=true;renderEmps()}};
 
@@ -704,7 +781,7 @@ let syncT=null,syncBusy=false,syncMsg='';
 const srvOn=()=>!!(cfg&&cfg.url&&srvKey());
 function syncInfo(t){syncMsg=t;pubState()}
 function syncSoon(){if(!srvOn())return;clearTimeout(syncT);syncInfo('Guardando…');syncT=setTimeout(syncPush,1500)}
-function adopt(r){S=r.datos;mig16();try{localStorage.setItem('hcn',JSON.stringify(S))}catch(_){}LS('hcn-ver',String(r.version));LS('hcn-unsynced',null);
+function adopt(r){S=r.datos;mig16();mig17();try{localStorage.setItem('hcn',JSON.stringify(S))}catch(_){}LS('hcn-ver',String(r.version));LS('hcn-unsynced',null);
   const t=tabs.includes(location.hash.slice(1))?location.hash.slice(1):'semana';show(t)}
 function conflict(r){const b=$('syncBar'),t=new Date(r.actualizado);b.hidden=false;
   b.innerHTML='<p><b>Otra persona ha guardado cambios</b> en el servidor ('+t.getDate()+'/'+(t.getMonth()+1)+' a las '+String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0')+') mientras tú también cambiabas cosas. ¿Con qué versión te quedas?</p>';
@@ -752,7 +829,7 @@ async function exportWorkers(weeks=8,onp){
   const out=[];let k=0;
   for(const e of S.emps){
     const yy=new Date().getFullYear();
-    const pl={n:e.n,g:GN[e.g],y:yy,vt:S.vac.days,vm:S.vac.mode,vd:vacDates(e,yy),vr:(e.vac||[]).filter(([a,b])=>b>=yy+'-01-01'&&a<=yy+'-12-31'),sb:(cfg&&cfg.url)?{u:cfg.url,k:cfg.key}:null,w:W.map(({M,P})=>({m:key(M),d:P[e.id].map(c=>{const sh=shOf(e,c);return sh?{a:sh.s,b:sh.e,l:sh.l,c:isCov(c)?GN[c.split(':')[0]]:'',h:Math.round(dur(sh)*100)/100}:{x:ABS[c]||c}})}))};
+    const pl={n:e.n,g:GN[e.g],y:yy,vt:S.vac.days,vm:S.vac.mode,vd:vacDates(e,yy),vr:(e.vac||[]).filter(([a,b])=>b>=yy+'-01-01'&&a<=yy+'-12-31'),sb:(cfg&&cfg.url)?{u:cfg.url,k:cfg.key}:null,bh:bolsaOn()?(()=>{const b=bolsaAt(M0)[e.id]||{h:0,f:0};return{h:Math.round(b.h*10)/10,f:b.f}})():null,w:W.map(({M,P})=>({m:key(M),d:P[e.id].map((c,d)=>{const sh=shOf(e,c),fe=isFest(key(addD(M,d)))?1:0,K=key(M);return sh?{a:sh.s,b:sh.e,l:sh.l,c:isCov(c)?GN[c.split(':')[0]]:'',h:Math.round(dur(sh)*100)/100,fe,xt:xMeta(K,e.id,d)==='X'?1:0}:{x:ABS[c]||c,fe}})}))};
     const base=await crypto.subtle.importKey('raw',te.encode(e.code.toUpperCase()),'PBKDF2',false,['deriveKey']);
     const ky=await crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:it,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt']);
     const iv=crypto.getRandomValues(new Uint8Array(12));
