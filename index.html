@@ -249,13 +249,17 @@ table.g{border-collapse:separate;border-spacing:0;width:100%;min-width:860px}
 .sh{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}
 .box{background:var(--card);border-radius:12px;padding:14px}
 .box h3{margin:0 0 8px;font-size:17px;color:var(--red)}
-.row{display:grid;grid-template-columns:1fr 6.5em 6.5em 4.5em;gap:6px;margin-bottom:6px;align-items:center}
+.row{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1.2fr) minmax(0,.9fr);gap:8px;margin:12px 0 6px;align-items:end}
+.row .rl{grid-column:1/-1;font-size:15px}
+.row .cap{display:grid;gap:3px;font-size:12px;color:var(--mut)}
+.row .cap input{width:100%;min-width:0;padding:8px 6px;color:var(--ink)}
+.row2{flex-wrap:wrap;row-gap:6px}
 .row label{font-size:14px}
 .row2{display:flex;gap:8px;align-items:center;font-size:14px;margin-top:4px}
 .row2 input{width:5em}
 </style>
 <section id="turnos" hidden>
-  <p class="hint">Columnas: entrada, salida y minutos de pausa que no cuentan como trabajo. Horas de salida y días libres son una suposición inicial: ajústalas a lo real. Todo se guarda en este navegador.</p>
+  <p class="hint">En cada turno: hora de entrada, hora de salida y minutos de pausa que no cuentan como trabajo (por ejemplo, la hora de comer). Horas de salida y días libres son una suposición inicial: ajústalas a lo real. Todo se guarda en este navegador.</p>
   <div class="box" style="margin-bottom:14px"><h3>Días que trabaja cada departamento</h3><div id="openD"></div></div>
   <div class="sh" id="shB"></div>
   <div class="box" style="margin-top:18px;max-width:520px"><h3>Vacaciones y solicitudes</h3>
@@ -625,7 +629,7 @@ function renderShifts(){
   $('vDays').value=S.vac.days;$('vMode').value=S.vac.mode;$('vUrl').value=S.appUrl;
   if(cfg&&cfg.url){$('srvU').value=cfg.url;$('srvK').value=cfg.key;$('srvSt').textContent=srvKey()?'Conectado.':'Falta la clave de administración del servidor.'}
   $('openD').innerHTML=GROUPS.map(([g,gn])=>`<div class="row2" style="flex-wrap:wrap;margin-bottom:8px"><span style="flex:0 0 12em">${gn}</span><div class="offs">${DS.map((l,d)=>`<button type="button" data-g="${g}" data-d="${d}" aria-pressed="${!!S.openG[g][d]}" aria-label="${gn} trabaja ${DAYS[d]}">${l}</button>`).join('')}</div></div>`).join('');
-  $('shB').innerHTML=GROUPS.map(([g,gn])=>`<div class="box"><h3>${gn}</h3>${Object.entries(S.sh[g]).map(([c,s])=>`<div class="row" data-g="${g}" data-c="${c}"><label>${esc(s.l)}</label><input type="time" data-f="s" value="${s.s}" aria-label="${gn} ${esc(s.l)} entrada"><input type="time" data-f="e" value="${s.e}" aria-label="${gn} ${esc(s.l)} salida"><input type="number" min="0" max="180" step="5" data-f="b" value="${s.b||0}" title="Minutos de pausa no contados" aria-label="${gn} ${esc(s.l)} minutos de pausa"></div>`+(g==='ofi'?'':`<div class="row2" data-g="${g}" data-c="${c}">Mínimo a las ${s.s}: <input type="number" min="0" max="60" data-f="min" value="${(S.min[g]||{})[c]||0}" aria-label="Mínimo ${gn} ${esc(s.l)}"></div>`)).join('')}${S.dblG[g]?dblHtml(g):''}${g==='cho'?`<div class="row2" data-g="cho" data-c="cam">Mínimo con carné de camión cada día: <input type="number" min="0" max="20" data-f="cam" value="${S.minCam||0}" aria-label="Mínimo con carné de camión"></div>`:''}</div>`).join('');
+  $('shB').innerHTML=GROUPS.map(([g,gn])=>`<div class="box"><h3>${gn}</h3>${Object.entries(S.sh[g]).map(([c,s])=>`<div class="row" data-g="${g}" data-c="${c}"><b class="rl">Turno ${esc(s.l.toLowerCase())}</b><label class="cap">Entrada<input type="time" data-f="s" value="${s.s}" aria-label="${gn} ${esc(s.l)} entrada"></label><label class="cap">Salida<input type="time" data-f="e" value="${s.e}" aria-label="${gn} ${esc(s.l)} salida"></label><label class="cap">Pausa (min)<input type="number" min="0" max="180" step="5" data-f="b" value="${s.b||0}" aria-label="${gn} ${esc(s.l)} minutos de pausa"></label></div>`+(g==='ofi'?'':`<div class="row2" data-g="${g}" data-c="${c}">Mínimo a las ${s.s}: <input type="number" min="0" max="60" data-f="min" value="${(S.min[g]||{})[c]||0}" aria-label="Mínimo ${gn} ${esc(s.l)}"></div>`)).join('')}${S.dblG[g]?dblHtml(g):''}${g==='cho'?`<div class="row2" data-g="cho" data-c="cam">Mínimo con carné de camión cada día: <input type="number" min="0" max="20" data-f="cam" value="${S.minCam||0}" aria-label="Mínimo con carné de camión"></div>`:''}</div>`).join('');
 }
 $('vDays').onchange=ev=>{S.vac.days=Math.max(0,+ev.target.value||0);save()};
 $('vMode').onchange=ev=>{S.vac.mode=ev.target.value;save()};
