@@ -68,6 +68,8 @@ html:not(.locked) #gate{display:none}
 .tabs{display:flex;gap:4px;overflow-x:auto}
 .tabs button{border:0;border-radius:10px 10px 0 0;background:rgba(255,255,255,.15);color:#fff;font-weight:600;flex:none}
 .tabs button[aria-selected=true]{background:var(--bg);color:var(--red)}
+.badge{display:inline-block;min-width:20px;margin-left:6px;padding:0 6px;border-radius:99px;background:#fff;color:var(--red);font-size:13px;line-height:20px;text-align:center}
+.tabs button[aria-selected=true] .badge{background:var(--red);color:#fff}
 </style>
 <header class="top">
   <div class="brand"><img src="logo.svg" alt="Cap Negret Lavanderías, desde 1983" width="88" height="95"><div>
@@ -84,6 +86,7 @@ html:not(.locked) #gate{display:none}
     <button role="tab" data-t="semana" aria-selected="true">Semana</button>
     <button role="tab" data-t="persona">Horario por persona</button>
     <button role="tab" data-t="plantilla">Plantilla</button>
+    <button role="tab" data-t="sol">Solicitudes<span id="solBadge" class="badge" hidden></span></button>
     <button role="tab" data-t="chat">Chat</button>
     <button role="tab" data-t="turnos">Turnos y reglas</button>
   </nav>
@@ -166,6 +169,7 @@ table.g{border-collapse:separate;border-spacing:0;width:100%;min-width:860px}
 .offs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .add{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px;padding:12px;background:var(--card);border-radius:12px}
 .del{color:var(--red)}
+.wa{display:inline-flex;align-items:center;padding:0 10px;min-height:36px;border-radius:8px;background:#1f8f4e;color:#fff;text-decoration:none;font-size:13px;font-weight:600;white-space:nowrap}.wa[aria-disabled=true]{opacity:.35;pointer-events:none}
 @media(max-width:700px){.emps thead{display:none}.emps tr{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:10px 0;border-bottom:1px solid var(--line)}.emps td{border:0;padding:0}.emps td:first-child,.emps td.o{grid-column:1/-1}}
 </style>
 <section id="plantilla" hidden>
@@ -183,6 +187,22 @@ table.g{border-collapse:separate;border-spacing:0;width:100%;min-width:860px}
   <div class="bar"><input id="q2" class="grow" type="search" placeholder="Buscar en la plantilla…" aria-label="Buscar en la plantilla"><span class="hint" id="cnt"></span></div>
   <table class="emps"><thead><tr><th>Nombre</th><th>Departamento</th><th>Turno</th><th>Carné</th><th>Días libres fijos</th><th>Puede cubrir</th><th></th></tr></thead><tbody id="empB"></tbody></table>
   <p class="hint">“Puede cubrir”: la app pone a esa persona automáticamente cuando un puesto se queda por debajo de su mínimo (libra la encargada, mantenimiento, logística, faltan chóferes a las 05:00 o lavanderos), siempre que pueda dejar su puesto y descanse 12 h. “Carné” solo aplica a chóferes. Chóferes y logística libran el domingo y tienen un fin de semana libre cada 4 semanas. Los lavanderos libran sus 2 días entre semana y tienen un fin de semana libre cada 6 semanas (esa semana trabajan sus días libres habituales) (se ajusta en “Turnos y reglas”). “Rota” alterna mañana y tarde cada semana. En chóferes, “Rota” reparte quién entra a las 05:00. “Fijo” deja siempre el mismo turno.</p>
+</section>
+
+<style>
+.sols{display:grid;gap:10px;max-width:760px}
+.sol{background:var(--card);border-radius:14px;padding:12px 14px;border-left:5px solid var(--line)}
+.sol.pendiente{border-left-color:var(--warn)}.sol.aprobada{border-left-color:#1f8f4e}.sol.rechazada{border-left-color:var(--mut)}
+.sol h4{margin:0;font-size:17px}.sol .meta{color:var(--mut);font-size:14px;margin:2px 0 6px}
+.sol .q{margin:4px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.sol .st{display:inline-block;font-size:13px;font-weight:700;border-radius:99px;padding:2px 10px;background:var(--bg)}
+.sol .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.sol .acts input{flex:1 1 220px}
+.ok-b{background:#1f8f4e;color:#fff;border-color:#1f8f4e;font-weight:600}
+.warn-t{color:var(--warn);font-weight:600}
+</style>
+<section id="sol" hidden>
+  <div class="bar"><select id="solF" aria-label="Filtrar solicitudes"><option value="pendiente">Pendientes</option><option value="">Todas</option><option value="aprobada">Aprobadas</option><option value="rechazada">Rechazadas</option></select><button id="solR">Actualizar</button><span class="hint" id="solSt"></span></div>
+  <div class="sols" id="solL"></div>
 </section>
 
 <style>
@@ -238,6 +258,24 @@ table.g{border-collapse:separate;border-spacing:0;width:100%;min-width:860px}
   <p class="hint">Columnas: entrada, salida y minutos de pausa que no cuentan como trabajo. Horas de salida y días libres son una suposición inicial: ajústalas a lo real. Todo se guarda en este navegador.</p>
   <div class="box" style="margin-bottom:14px"><h3>Días que trabaja cada departamento</h3><div id="openD"></div></div>
   <div class="sh" id="shB"></div>
+  <div class="box" style="margin-top:18px;max-width:520px"><h3>Vacaciones y solicitudes</h3>
+    <div class="setup">
+      <label for="vDays">Días de vacaciones al año</label><input id="vDays" type="number" min="0" max="60">
+      <label for="vMode">Cómo se cuentan</label><select id="vMode" style="width:100%"><option value="nat">Días naturales (todos los días del periodo)</option><option value="lab">Días laborables (solo los que trabaja)</option></select>
+      <label for="vUrl">Dirección de la app Mi horario (se incluye en el WhatsApp con el código)</label><input id="vUrl" type="url">
+    </div>
+    <p class="hint">Revisa los días de vacaciones con vuestro convenio. Después de cambiar algo, genera y sube horarios.json.</p>
+  </div>
+  <div class="box" style="margin-top:18px;max-width:520px"><h3>Servidor (solicitudes y chat)</h3>
+    <p class="hint" style="margin:0">Base de datos Supabase. En Supabase → SQL Editor ejecuta el archivo <code>supabase.sql</code> del repositorio; después pega aquí los datos de Project Settings → API.</p>
+    <form id="srvF" class="setup">
+      <label for="srvU">Project URL</label><input id="srvU" type="url" placeholder="https://xxxx.supabase.co" required>
+      <label for="srvK">Clave anon public</label><input id="srvK" type="text" placeholder="eyJ…" required>
+      <label for="srvC">Clave de administración del servidor (mínimo 8 caracteres; la primera vez que conectes, se queda fijada)</label><input id="srvC" type="password" autocomplete="off" minlength="8" required>
+      <button class="save" style="margin-top:12px">Conectar</button>
+    </form>
+    <p class="hint" id="srvSt"></p>
+  </div>
   <div class="box" style="margin-top:18px;max-width:520px"><h3>Contraseña de administrador</h3>
     <form id="pwF" class="setup">
       <label for="pwOld">Contraseña actual</label><input id="pwOld" type="password" autocomplete="current-password" required>
@@ -276,6 +314,17 @@ table.g{border-collapse:separate;border-spacing:0;width:100%;min-width:860px}
   .g tr.gh td{background:#fff;color:#000;border-bottom:2px solid #000}.cov td{background:#fff;color:#000}
 }
 </style>
+<div class="dlg" id="vdlg" hidden role="dialog" aria-modal="true" aria-labelledby="vT">
+  <div><h4 id="vT"></h4><p id="vS"></p>
+  <ul id="vL" style="list-style:none;padding:0;margin:0 0 10px;display:grid;gap:6px"></ul>
+  <form id="vF" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:end">
+    <label style="font-size:13px">Desde<input id="vA" type="date" required style="width:100%"></label>
+    <label style="font-size:13px">Hasta<input id="vB" type="date" required style="width:100%"></label>
+    <button class="save" style="grid-column:1/-1">Añadir periodo</button>
+  </form>
+  <p class="hint" id="vE"></p>
+  <button id="vX" style="margin-top:6px;width:100%">Cerrar</button></div>
+</div>
 <div class="dlg" id="dlg" hidden role="dialog" aria-modal="true" aria-labelledby="dlgT">
   <div><h4 id="dlgT"></h4><p id="dlgS"></p><div class="opts" id="dlgO"></div>
   <button id="dlgX" style="margin-top:10px;width:100%">Cerrar</button></div>
@@ -318,10 +367,11 @@ function seed(){
   for(let k=1;k<=37;k++)add('Lavandero '+k,'lav','rota','M',[(k-1)%4,(k-1)%4+1]);
   add('Mantenimiento','man','fijo','M',[6]);
   const L=n=>e.find(x=>x.n===n);L('Lavandero 1').cub=['enc'];L('Lavandero 2').cub=['enc'];L('Lavandero 3').cub=['enc','man'];L('Lavandero 4').cub=['log'];L('Lavandero 5').cub=['log','man'];L('Lavandero 6').cub=['enc','man'];for(const k of[1,3,6]){const x=L('Lavandero '+k);x.m='fijo';x.f='M'}const l2=L('Lavandero 2');l2.m='fijo';l2.f='T';
-  return {v:13,dbl:{on:1,day:5},dblG:{cho:{on:1,day:5,cyc:4},log:{on:1,day:5,cyc:4},lav:{on:1,mode:'finde',cyc:6},man:{on:1,day:5,cyc:4}},minCam:1,emps:e,sh:JSON.parse(JSON.stringify(DEF_SH)),min:JSON.parse(JSON.stringify(DEF_MIN)),openG:JSON.parse(JSON.stringify(DEF_OPEN)),ov:{}};
+  return {v:14,vac:{days:30,mode:'nat',phone:''},dbl:{on:1,day:5},dblG:{cho:{on:1,day:5,cyc:4},log:{on:1,day:5,cyc:4},lav:{on:1,mode:'finde',cyc:6},man:{on:1,day:5,cyc:4}},minCam:1,emps:e,sh:JSON.parse(JSON.stringify(DEF_SH)),min:JSON.parse(JSON.stringify(DEF_MIN)),openG:JSON.parse(JSON.stringify(DEF_OPEN)),ov:{}};
 }
 let S;
 try{S=JSON.parse(localStorage.getItem('hcn'))}catch(_){}
+const DEF_URL='https://ediyandier-dev.github.io/mi-horario-cap-negret/';
 const CODE_AB='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const newCode=()=>{const r=new Uint32Array(6);crypto.getRandomValues(r);return Array.from(r,x=>CODE_AB[x%CODE_AB.length]).join('')};
 const GEN=/^(Chófer \d|Encargado chóferes|Logística|Oficina|Encargada|Lavandero|Mantenimiento)/;
@@ -352,6 +402,7 @@ if((S.v||1)<10){for(const g of['cho','log'])if(S.dblG[g]&&!S.dblG[g].cyc)S.dblG[
 if((S.v||1)<11){const L=S.sh.log;if(L&&L.M&&L.M.e==='16:00')L.M.e='15:00';if(L&&L.T&&L.T.e==='23:00')L.T.e='22:00';if(S.sh.ofi&&S.sh.ofi.O&&S.sh.ofi.O.b==null)S.sh.ofi.O.b=60;S.v=11}
 if((S.v||1)<12){S.emps.forEach(e=>{if(e.g==='man')e.off=e.off.filter(d=>d!==5);if(e.g==='man'&&!e.off.length)e.off=[6]});S.dblG.man=S.dblG.man||{on:1,day:5,cyc:4};if(S.sh.man&&S.sh.man.M&&S.sh.man.M.e==='13:00')S.sh.man.M.e='12:00';const sup={'Lavandero 1':['enc'],'Lavandero 2':['enc'],'Lavandero 3':['enc','man'],'Lavandero 4':['log'],'Lavandero 5':['log','man'],'Lavandero 6':['enc','man']};if(!S.emps.some(e=>e.cub&&e.cub.length))S.emps.forEach(e=>{if(sup[e.n]){e.cub=sup[e.n];if(/^Lavandero [136]$/.test(e.n)){e.m='fijo';e.f='M'}if(e.n==='Lavandero 2'){e.m='fijo';e.f='T'}}});S.v=12}
 {const used=new Set();let ch=false;S.emps.forEach(e=>{while(!e.code||used.has(e.code)){e.code=newCode();ch=true}used.add(e.code)});if(ch)try{localStorage.setItem('hcn',JSON.stringify(S))}catch(_){}}
+if(!S.vac)S.vac={days:30,mode:'nat'};if(!S.appUrl)S.appUrl=DEF_URL;S.emps.forEach(e=>{if(!e.vac)e.vac=[]});if((S.v||1)<14)S.v=14;
 for(const[g]of GROUPS){if(!S.sh[g])S.sh[g]=JSON.parse(JSON.stringify(DEF_SH[g]));if(!S.min[g])S.min[g]={...DEF_MIN[g]}}
 const save=()=>{try{localStorage.setItem('hcn',JSON.stringify(S))}catch(_){}};
 
@@ -364,6 +415,15 @@ const fmt=d=>d.getDate()+' '+['ene','feb','mar','abr','may','jun','jul','ago','s
 const mins=t=>{const[h,m]=t.split(':').map(Number);return h*60+m};
 const shOf=(e,c)=>{if(c&&c.includes(':')){const[g2,c2]=c.split(':');return(S.sh[g2]||{})[c2]}return S.sh[e.g][c]};
 const isCov=c=>!!c&&c.includes(':');
+const onVac=(e,ds)=>(e.vac||[]).some(([a,b])=>ds>=a&&ds<=b);
+function vacDates(e,year){
+  const out=new Set(),y0=year+'-01-01',y1=year+'-12-31',lab=S.vac&&S.vac.mode==='lab';
+  const okDay=dt=>{const d=(dt.getDay()+6)%7;return !lab||(S.openG[e.g][d]&&!e.off.includes(d))};
+  for(const[a,b]of e.vac||[]){let dt=new Date(+a.slice(0,4),+a.slice(5,7)-1,+a.slice(8,10));
+    for(let n=0;n<400;n++){const k=key(dt);if(k>b)break;if(k>=y0&&k<=y1&&okDay(dt))out.add(k);dt=addD(dt,1)}}
+  for(const k in S.ov){const[wkk,id,d]=k.split('|');if(id===e.id&&S.ov[k]==='V'){const dt=addD(new Date(+wkk.slice(0,4),+wkk.slice(5,7)-1,+wkk.slice(8,10)),+d),kk=key(dt);if(kk>=y0&&kk<=y1)out.add(kk)}}
+  return [...out].sort();
+}
 
 function plan(M=mon){
   const wk=wkNum(M),K=key(M),P={};
@@ -371,6 +431,7 @@ function plan(M=mon){
     const list=S.emps.filter(e=>e.g===g);
     list.forEach((e,i)=>{
       P[e.id]=DS.map((_,d)=>{
+        if(onVac(e,key(addD(M,d))))return'V';
         const db=S.dblG[g],cy=(db&&db.cyc)||4,mine=db&&db.on&&((wk%cy)+cy)%cy===i%cy;
         if(!S.openG[g][d])return'L';
         if(mine&&db.mode==='finde'){if(d===5||d===6)return'D'}
@@ -526,24 +587,27 @@ function renderEmps(){
   $('cnt').textContent=S.emps.length+' personas en plantilla';
   $('empB').innerHTML=list.map(e=>{
     const sh=S.sh[e.g];
-    return`<tr data-id="${e.id}"><td><input type="text" data-k="n" value="${esc(e.n)}" aria-label="Nombre"><small class="hint">Código: <b style="font-family:monospace;letter-spacing:.08em">${esc(e.code||"")}</b> <button type="button" data-regen="1" style="min-height:32px;padding:2px 8px;font-size:12px">Nuevo código</button></small></td>
+    return`<tr data-id="${e.id}"><td><input type="text" data-k="n" value="${esc(e.n)}" aria-label="Nombre"><small class="hint">Código: <b style="font-family:monospace;letter-spacing:.08em">${esc(e.code||"")}</b> <button type="button" data-regen="1" style="min-height:32px;padding:2px 8px;font-size:12px">Nuevo código</button></small>
+<div style="display:flex;gap:6px;margin-top:4px"><input type="tel" inputmode="tel" data-k="tel" value="${esc(e.tel||"")}" placeholder="Móvil (34600…)" aria-label="Móvil de ${esc(e.n)}" style="flex:1;min-height:36px;font-size:14px"><a class="wa" href="${e.tel?waCode(e):"#"}" target="_blank" rel="noopener" aria-disabled="${!e.tel}">Enviar código</a></div></td>
 <td><select data-k="g" aria-label="Departamento">${GROUPS.map(([g,n])=>`<option value="${g}"${g===e.g?' selected':''}>${n}</option>`).join('')}</select></td>
 <td><select data-k="mf" aria-label="Turno">${e.g==='ofi'?'':`<option value="rota"${e.m==='rota'?' selected':''}>Rota</option>`}${Object.entries(sh).map(([c,s])=>`<option value="${c}"${e.m==='fijo'&&e.f===c?' selected':''}>Fijo ${s.s}</option>`).join('')}</select></td>
 <td>${e.g==='cho'?`<select data-k="v" aria-label="Carné"><option value="cf"${e.v==='cf'?' selected':''}>Camión y furgoneta</option><option value="f"${e.v!=='cf'?' selected':''}>Solo furgoneta</option></select>`:''}</td>
 <td class="o"><div class="offs">${DS.map((l,d)=>`<button type="button" data-off="${d}" aria-pressed="${e.off.includes(d)}" aria-label="Libre ${DAYS[d]}">${l}</button>`).join('')}</div></td>
 <td class="o"><div class="offs">${GROUPS.filter(([g])=>g!==e.g).map(([g,gn])=>`<button type="button" data-cub="${g}" aria-pressed="${(e.cub||[]).includes(g)}" aria-label="Puede cubrir ${gn}">${CUBL[g]}</button>`).join('')}</div></td>
-<td><button type="button" class="del" data-del="1">Quitar</button></td></tr>`}).join('');
+<td><button type="button" data-vac="1" style="white-space:nowrap">Vacaciones · ${vacDates(e,new Date().getFullYear()).length}/${S.vac.days}</button> <button type="button" class="del" data-del="1">Quitar</button></td></tr>`}).join('');
 }
 $('empB').addEventListener('change',ev=>{
   const tr=ev.target.closest('tr'),e=S.emps.find(x=>x.id===tr.dataset.id),k=ev.target.dataset.k;
   if(k==='n')e.n=ev.target.value.trim()||e.n;
   if(k==='g'){e.g=ev.target.value;if(e.g==='cho'&&!e.v)e.v='f';const c=Object.keys(S.sh[e.g]);e.f=c[0];e.m=e.g==='ofi'?'fijo':'rota';renderEmps()}
   if(k==='v')e.v=ev.target.value;
+  if(k==='tel'){e.tel=ev.target.value.replace(/[^0-9]/g,'');ev.target.value=e.tel;const a=tr.querySelector('.wa');a.href=e.tel?waCode(e):'#';a.setAttribute('aria-disabled',!e.tel)}
   if(k==='mf'){if(ev.target.value==='rota')e.m='rota';else{e.m='fijo';e.f=ev.target.value}}
   save();
 });
 $('empB').addEventListener('click',ev=>{
   const b=ev.target.closest('button');if(!b)return;const tr=b.closest('tr'),e=S.emps.find(x=>x.id===tr.dataset.id);
+  if(b.dataset.vac){openVac(e);return}
   if(b.dataset.regen){if(b.dataset.sure){const used=new Set(S.emps.map(x=>x.code));let c;do c=newCode();while(used.has(c));e.code=c;save();renderEmps();$('pubSt').textContent='Código nuevo para '+e.n+': '+c+'. Genera y sube horarios.json para que el antiguo deje de funcionar.';return}else{b.dataset.sure=1;b.textContent='¿Seguro?';return}}
   if(b.dataset.cub){const g=b.dataset.cub;e.cub=e.cub||[];e.cub=e.cub.includes(g)?e.cub.filter(x=>x!==g):[...e.cub,g];b.setAttribute('aria-pressed',e.cub.includes(g))}
   if(b.dataset.off){const d=+b.dataset.off;e.off=e.off.includes(d)?e.off.filter(x=>x!==d):[...e.off,d];b.setAttribute('aria-pressed',e.off.includes(d))}
@@ -558,9 +622,14 @@ function dblHtml(g){const o=S.dblG[g],gn=GN[g];
   const opts=o.mode==='finde'?[['finde','Sábado + domingo']]:[['5','Sábado + domingo'],['0','Domingo + lunes']];
   return`<div class="row2" data-g="${g}" data-c="dbl" style="flex-wrap:wrap">Descanso doble: <select data-f="dbl" aria-label="Descanso doble ${gn}">${opts.map(([v,l])=>`<option value="${v}"${o.on&&(o.mode==='finde'||o.day===+v)?' selected':''}>${l}</option>`).join('')}<option value="off"${o.on?'':' selected'}>Desactivado</option></select> cada <input type="number" min="2" max="12" data-f="cyc" value="${o.cyc||4}" aria-label="Cada cuántas semanas ${gn}"> semanas</div>`}
 function renderShifts(){
+  $('vDays').value=S.vac.days;$('vMode').value=S.vac.mode;$('vUrl').value=S.appUrl;
+  if(cfg&&cfg.url){$('srvU').value=cfg.url;$('srvK').value=cfg.key;$('srvSt').textContent=srvKey()?'Conectado.':'Falta la clave de administración del servidor.'}
   $('openD').innerHTML=GROUPS.map(([g,gn])=>`<div class="row2" style="flex-wrap:wrap;margin-bottom:8px"><span style="flex:0 0 12em">${gn}</span><div class="offs">${DS.map((l,d)=>`<button type="button" data-g="${g}" data-d="${d}" aria-pressed="${!!S.openG[g][d]}" aria-label="${gn} trabaja ${DAYS[d]}">${l}</button>`).join('')}</div></div>`).join('');
   $('shB').innerHTML=GROUPS.map(([g,gn])=>`<div class="box"><h3>${gn}</h3>${Object.entries(S.sh[g]).map(([c,s])=>`<div class="row" data-g="${g}" data-c="${c}"><label>${esc(s.l)}</label><input type="time" data-f="s" value="${s.s}" aria-label="${gn} ${esc(s.l)} entrada"><input type="time" data-f="e" value="${s.e}" aria-label="${gn} ${esc(s.l)} salida"><input type="number" min="0" max="180" step="5" data-f="b" value="${s.b||0}" title="Minutos de pausa no contados" aria-label="${gn} ${esc(s.l)} minutos de pausa"></div>`+(g==='ofi'?'':`<div class="row2" data-g="${g}" data-c="${c}">Mínimo a las ${s.s}: <input type="number" min="0" max="60" data-f="min" value="${(S.min[g]||{})[c]||0}" aria-label="Mínimo ${gn} ${esc(s.l)}"></div>`)).join('')}${S.dblG[g]?dblHtml(g):''}${g==='cho'?`<div class="row2" data-g="cho" data-c="cam">Mínimo con carné de camión cada día: <input type="number" min="0" max="20" data-f="cam" value="${S.minCam||0}" aria-label="Mínimo con carné de camión"></div>`:''}</div>`).join('');
 }
+$('vDays').onchange=ev=>{S.vac.days=Math.max(0,+ev.target.value||0);save()};
+$('vMode').onchange=ev=>{S.vac.mode=ev.target.value;save()};
+$('vUrl').onchange=ev=>{S.appUrl=ev.target.value.trim()||DEF_URL;save()};
 $('openD').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;const g=b.dataset.g,d=+b.dataset.d;S.openG[g][d]=S.openG[g][d]?0:1;b.setAttribute('aria-pressed',!!S.openG[g][d]);save()};
 $('shB').addEventListener('change',ev=>{const r=ev.target.closest('[data-g]'),g=r.dataset.g,c=r.dataset.c,f=ev.target.dataset.f;
   if(f==='dbl'){const v=ev.target.value;const o=S.dblG[g];if(v==='off')o.on=0;else{o.on=1;if(v!=='finde')o.day=+v}}else if(f==='cyc'){S.dblG[g].cyc=Math.max(2,Math.min(12,+ev.target.value||4))}else if(f==='cam'){S.minCam=Math.max(0,+ev.target.value||0)}else if(f==='min'){S.min[g]=S.min[g]||{};S.min[g][c]=Math.max(0,+ev.target.value||0)}else if(f==='b')S.sh[g][c].b=Math.max(0,+ev.target.value||0);else if(ev.target.value)S.sh[g][c][f]=ev.target.value;save();if(f==='s')renderShifts()});
@@ -620,6 +689,20 @@ $('pwF').onsubmit=async ev=>{ev.preventDefault();const st=$('pwSt'),a=getAuth();
     await savePw($('pwNew').value,true);ev.target.reset();st.textContent='Contraseña cambiada. Tu código de recuperación sigue siendo el mismo.'}
   catch(_){st.textContent='No se pudo cambiar la contraseña.'}};
 
+// ---------- Vacaciones ----------
+let vE=null;
+const fdate=k=>{const[y,m,d]=k.split('-');return +d+' '+['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'][+m-1]+' '+y};
+function renderVac(){const e=vE,y=new Date().getFullYear(),vd=vacDates(e,y),today=key(new Date());
+  $('vT').textContent='Vacaciones de '+e.n;
+  $('vS').textContent=y+': '+vd.length+' de '+S.vac.days+' días '+(S.vac.mode==='lab'?'laborables':'naturales')+' asignados · '+vd.filter(k=>k<=today).length+' disfrutados · quedan '+Math.max(0,S.vac.days-vd.length)+' por asignar';
+  $('vL').innerHTML=e.vac.length?e.vac.map(([a,b],i)=>`<li style="display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--card);border-radius:10px;padding:6px 10px"><span>${fdate(a)} → ${fdate(b)}</span><button type="button" data-i="${i}" class="del" style="min-height:36px">Quitar</button></li>`).join(''):'<li class="hint">Sin periodos de vacaciones.</li>';
+  $('vE').textContent=vd.length>S.vac.days?'Atención: pasa de los '+S.vac.days+' días del año.':'';}
+function openVac(e){vE=e;renderVac();$('vdlg').hidden=false;$('vA').focus()}
+$('vL').onclick=ev=>{const b=ev.target.closest('[data-i]');if(!b)return;vE.vac.splice(+b.dataset.i,1);save();renderVac()};
+$('vF').onsubmit=ev=>{ev.preventDefault();let a=$('vA').value,b=$('vB').value;if(!a||!b)return;if(b<a)[a,b]=[b,a];vE.vac.push([a,b]);vE.vac.sort((x,y)=>x[0]<y[0]?-1:1);save();ev.target.reset();renderVac()};
+$('vX').onclick=()=>{$('vdlg').hidden=true;renderEmps()};
+$('vdlg').onclick=ev=>{if(ev.target.id==='vdlg'){$('vdlg').hidden=true;renderEmps()}};
+
 // ---------- Exportación para la app de trabajadores ----------
 const b64=u=>{let s='';const a=new Uint8Array(u);for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode.apply(null,a.subarray(i,i+8192));return btoa(s)};
 async function exportWorkers(weeks=8,onp){
@@ -627,7 +710,8 @@ async function exportWorkers(weeks=8,onp){
   const M0=mondayOf(new Date()),W=[];for(let w=0;w<weeks;w++){const M=addD(M0,7*w);W.push({M,P:plan(M)})}
   const out=[];let k=0;
   for(const e of S.emps){
-    const pl={n:e.n,g:GN[e.g],w:W.map(({M,P})=>({m:key(M),d:P[e.id].map(c=>{const sh=shOf(e,c);return sh?{a:sh.s,b:sh.e,l:sh.l,c:isCov(c)?GN[c.split(':')[0]]:'',h:Math.round(dur(sh)*100)/100}:{x:ABS[c]||c}})}))};
+    const yy=new Date().getFullYear();
+    const pl={n:e.n,g:GN[e.g],y:yy,vt:S.vac.days,vm:S.vac.mode,vd:vacDates(e,yy),vr:(e.vac||[]).filter(([a,b])=>b>=yy+'-01-01'&&a<=yy+'-12-31'),sb:(cfg&&cfg.url)?{u:cfg.url,k:cfg.key}:null,w:W.map(({M,P})=>({m:key(M),d:P[e.id].map(c=>{const sh=shOf(e,c);return sh?{a:sh.s,b:sh.e,l:sh.l,c:isCov(c)?GN[c.split(':')[0]]:'',h:Math.round(dur(sh)*100)/100}:{x:ABS[c]||c}})}))};
     const base=await crypto.subtle.importKey('raw',te.encode(e.code.toUpperCase()),'PBKDF2',false,['deriveKey']);
     const ky=await crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:it,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt']);
     const iv=crypto.getRandomValues(new Uint8Array(12));
@@ -646,6 +730,53 @@ $('pubW').onclick=async()=>{const st=$('pubSt');try{
  }catch(_){st.textContent='No se pudo generar el archivo en este navegador.'}};
 $('pubCopy').onclick=()=>{if(!lastJson){$('pubSt').textContent='Primero pulsa “Generar horarios.json”.';return}copy(lastJson,$('pubSt'),'Archivo copiado.')};
 $('codesCopy').onclick=()=>copy(GROUPS.map(([g,gn])=>gn+'\n'+S.emps.filter(e=>e.g===g).map(e=>'  '+e.n+': '+e.code).join('\n')).join('\n\n'),$('pubSt'),'Lista de códigos copiada. Dale a cada persona solo el suyo.');
+
+// ---------- WhatsApp: solo para enviar el código ----------
+const waCode=e=>'https://wa.me/'+e.tel+'?text='+encodeURIComponent('Hola '+e.n.split(' ')[0]+', este es tu código personal para ver tu horario de Cap Negret: '+e.code+'\nEntra aquí: '+S.appUrl+'\nNo se lo pases a nadie.');
+
+// ---------- Servidor y solicitudes ----------
+const srvKey=()=>{try{return localStorage.getItem('hcn-srv')||''}catch(_){return''}};
+async function rpc(fn,args){if(!cfg||!cfg.url)throw new Error('sin servidor');
+  const r=await fetch(cfg.url+'/rest/v1/rpc/'+fn,{method:'POST',headers:{'Content-Type':'application/json',apikey:cfg.key,Authorization:'Bearer '+cfg.key},body:JSON.stringify(args)});
+  const t=await r.text();if(!r.ok){let m='Error '+r.status;try{m=JSON.parse(t).message||m}catch(_){}throw new Error(m)}return t?JSON.parse(t):null}
+const sha=async t=>hx(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)));
+const tokenOf=c=>sha('hcn:'+c.toUpperCase());
+$('srvF').onsubmit=async ev=>{ev.preventDefault();const st=$('srvSt');st.textContent='Conectando…';
+  const c={url:$('srvU').value.trim().replace(/\/$/,''),key:$('srvK').value.trim()},old=cfg;cfg=c;
+  try{const ok=await rpc('admin_inicializar',{p_clave:$('srvC').value});
+    if(!ok){cfg=old;st.textContent='La clave de administración no coincide con la del servidor.';return}
+    try{localStorage.setItem('hcn-chat',JSON.stringify(c));localStorage.setItem('hcn-srv',$('srvC').value)}catch(_){}
+    $('srvC').value='';sb=null;sub=null;st.textContent='Conectado. Genera y sube horarios.json para que los trabajadores puedan enviar solicitudes.';loadSols()}
+  catch(err){cfg=old;st.textContent='No se pudo conectar: '+err.message}};
+let SOLS=[],TOK={};
+const TIPO={libre:'Día libre',cambio:'Cambio de horario',vac:'Vacaciones'};
+async function loadSols(){if(!cfg||!cfg.url||!srvKey())return;
+  try{const toks=await Promise.all(S.emps.map(async e=>[await tokenOf(e.code),e]));TOK=Object.fromEntries(toks);
+    SOLS=await rpc('admin_solicitudes',{p_clave:srvKey()});const n=SOLS.filter(x=>x.estado==='pendiente').length;
+    const bd=$('solBadge');bd.hidden=!n;bd.textContent=n;if(!$('sol').hidden)drawSols();$('solSt').textContent=''}
+  catch(err){$('solSt').textContent='No se pudieron cargar: '+err.message}}
+const fdd=k=>k?fdate(k):'';
+function drawSols(){const f=$('solF').value,L=$('solL');
+  if(!cfg||!cfg.url||!srvKey()){L.innerHTML='<p class="hint">Conecta el servidor en “Turnos y reglas” para recibir solicitudes de los trabajadores.</p>';return}
+  const list=SOLS.filter(x=>!f||x.estado===f);
+  L.innerHTML=list.length?list.map(x=>{const e=TOK[x.token],c=new Date(x.creado);
+    return`<article class="sol ${x.estado}" data-id="${x.id}"><h4>${esc(TIPO[x.tipo])} · ${esc(e?e.n:x.nombre)}${e?'':' <span class="warn-t">(código no reconocido)</span>'}</h4>
+<div class="meta">${esc(fdd(x.desde))}${x.hasta&&x.hasta!==x.desde?' → '+esc(fdd(x.hasta)):''} · enviada el ${c.getDate()}/${c.getMonth()+1} ${String(c.getHours()).padStart(2,'0')}:${String(c.getMinutes()).padStart(2,'0')}</div>
+${x.horario?`<p class="q"><b>Horario que pide:</b> ${esc(x.horario)}</p>`:''}${x.motivo?`<p class="q"><b>Motivo:</b> ${esc(x.motivo)}</p>`:''}
+<span class="st">${x.estado==='pendiente'?'Pendiente':x.estado==='aprobada'?'Aprobada':'Rechazada'}</span>${x.respuesta?` <span class="hint">Respuesta: ${esc(x.respuesta)}</span>`:''}
+${x.estado==='pendiente'?`<div class="acts"><input type="text" maxlength="300" placeholder="Respuesta (opcional)" aria-label="Respuesta"><button class="ok-b" data-a="aprobada">Aprobar</button><button data-a="rechazada">Rechazar</button></div>`:`<div class="acts"><button data-a="pendiente">Volver a pendiente</button></div>`}</article>`}).join(''):'<p class="hint">No hay solicitudes aquí.</p>'}
+function applySol(x){const e=TOK[x.token];if(!e)return'';
+  if(x.tipo==='vac'){e.vac.push([x.desde,x.hasta||x.desde]);e.vac.sort((a,b)=>a[0]<b[0]?-1:1);save();return'Vacaciones añadidas a '+e.n+'.'}
+  if(x.tipo==='libre'){let dt=new Date(+x.desde.slice(0,4),+x.desde.slice(5,7)-1,+x.desde.slice(8,10));const end=x.hasta||x.desde;
+    for(let n=0;n<31&&key(dt)<=end;n++){S.ov[key(mondayOf(dt))+'|'+e.id+'|'+((dt.getDay()+6)%7)]='L';dt=addD(dt,1)}save();return'Día libre puesto en el cuadrante de '+e.n+'.'}
+  return'Recuerda cambiar el turno de '+e.n+' en el cuadrante (pestaña Semana).'}
+$('solL').onclick=async ev=>{const b=ev.target.closest('[data-a]');if(!b)return;const art=b.closest('.sol'),id=+art.dataset.id,x=SOLS.find(s=>s.id===id),inp=art.querySelector('input');
+  b.disabled=true;try{await rpc('admin_resolver',{p_clave:srvKey(),p_id:id,p_estado:b.dataset.a,p_respuesta:inp?inp.value:''});
+    const msg=b.dataset.a==='aprobada'?applySol(x):'';await loadSols();drawSols();$('solSt').textContent=(msg?msg+' ':'')+'Genera y sube horarios.json para que el trabajador lo vea en su horario.'}
+  catch(err){$('solSt').textContent='No se pudo guardar: '+err.message;b.disabled=false}};
+$('solF').onchange=drawSols;$('solR').onclick=()=>{$('solSt').textContent='Actualizando…';loadSols().then(drawSols)};
+function renderSols(){drawSols();loadSols()}
+setInterval(()=>{if(!document.documentElement.classList.contains('locked'))loadSols()},60000);
 
 // ---------- Chat (Supabase) ----------
 const CHAT_CFG={url:'',key:''}; // al conectar Supabase se rellena aquí para que todos lo tengan sin configurar nada
@@ -676,11 +807,11 @@ $('chF').onsubmit=async ev=>{ev.preventDefault();const t=$('chT').value.trim();i
   if(error){$('chT').value=t;st('No se pudo enviar. Inténtalo otra vez.');return}
   if(!msgs.some(x=>x.id===data.id)){msgs.push(data);drawMsgs()}st('')};
 
-const tabs=['semana','persona','plantilla','chat','turnos'];
+const tabs=['semana','persona','plantilla','sol','chat','turnos'];
 function show(t){if(!tabs.includes(t))t='semana';
   document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));
   tabs.forEach(x=>$(x).hidden=x!==t);
-  ({semana:renderGrid,persona:renderWho,plantilla:renderEmps,chat:renderChat,turnos:renderShifts})[t]();}
+  ({semana:renderGrid,persona:renderWho,plantilla:renderEmps,sol:renderSols,chat:renderChat,turnos:renderShifts})[t]();}
 document.querySelector('.tabs').onclick=ev=>{const b=ev.target.closest('button');if(b){location.hash=b.dataset.t;show(b.dataset.t)}};
 window.addEventListener('hashchange',()=>show(location.hash.slice(1)));
 const cur=()=>document.querySelector('.tabs [aria-selected=true]').dataset.t;
@@ -690,6 +821,7 @@ $('today').onclick=()=>{mon=mondayOf(new Date());show(cur())};
 $('q').oninput=renderGrid;$('fg').onchange=renderGrid;
 $('wkLabel').textContent='';
 show(location.hash.slice(1));
+loadSols();
 }
 </script>
 </body>

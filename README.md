@@ -38,12 +38,28 @@ Los datos se guardan en el navegador donde se usa (localStorage). Para compartir
 
 En el móvil, abre esa dirección y usa "Añadir a pantalla de inicio" para tenerla como una app.
 
-## Conectar el chat (una sola vez)
+## Solicitudes de los trabajadores
+
+Los trabajadores piden desde Mi horario un día libre, un cambio de horario (con motivo obligatorio) o vacaciones. Llegan a la pestaña **Solicitudes** de esta app, donde se aprueban o rechazan con una respuesta. Al aprobar, el día libre o las vacaciones se ponen solos en el cuadrante. Después hay que generar y subir `horarios.json`.
+
+Las solicitudes se guardan en Supabase: las tablas no se pueden leer directamente, solo a través de funciones. Cada trabajador solo ve las suyas y solo quien tiene la clave de administración del servidor ve todas.
+
+WhatsApp solo se usa para enviar a cada trabajador su código (Plantilla → móvil → Enviar código).
+
+## Conectar el servidor (una sola vez)
 
 1. Crea un proyecto gratis en supabase.com.
 2. En **SQL Editor**, pega el contenido de `supabase.sql` y pulsa **Run**.
 3. En **Project Settings → API**, copia la **Project URL** y la clave **anon public**.
-4. Pégalas en la pestaña **Chat** de la app, o ponlas en `CHAT_CFG` dentro de `index.html` para que todos los móviles se conecten sin configurar nada.
+4. En la app: Turnos y reglas → **Servidor**: pega los dos datos, inventa una clave de administración del servidor (mínimo 8 caracteres) y pulsa Conectar.
+5. Genera y sube `horarios.json` para que Mi horario sepa dónde enviar las solicitudes.
+
+Si olvidas la clave del servidor: en Supabase → SQL Editor ejecuta `delete from public.config where k = 'admin';` y vuelve a conectar con una clave nueva.
+
+## Chat
+
+
+El chat usa el mismo servidor.
 
 Nota: en esta versión cualquiera con el enlace puede leer y escribir en el chat, y cada persona elige su nombre de la lista. Para algo más cerrado hará falta añadir inicio de sesión.
 

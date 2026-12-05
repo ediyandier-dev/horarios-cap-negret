@@ -1,6 +1,9 @@
--- Chat de Horarios Cap Negret
--- Pega esto en Supabase → SQL Editor y pulsa Run (solo una vez).
+-- Horarios Cap Negret · base de datos (Supabase)
+-- Pega todo esto en Supabase → SQL Editor y pulsa Run. Se puede ejecutar más de una vez.
 
+------------------------------------------------------------
+-- 1. CHAT
+------------------------------------------------------------
 create table if not exists public.mensajes (
   id bigint generated always as identity primary key,
   creado timestamptz not null default now(),
@@ -8,17 +11,114 @@ create table if not exists public.mensajes (
   autor text not null check (char_length(autor) between 1 and 80),
   texto text not null check (char_length(texto) between 1 and 500)
 );
-
 create index if not exists mensajes_canal_creado on public.mensajes (canal, creado desc);
-
 alter table public.mensajes enable row level security;
-
 drop policy if exists "leer mensajes" on public.mensajes;
 create policy "leer mensajes" on public.mensajes for select to anon using (true);
-
 drop policy if exists "escribir mensajes" on public.mensajes;
 create policy "escribir mensajes" on public.mensajes for insert to anon
   with check (canal in ('general','cambios','choferes','lavanderia','logistica'));
+do $$ begin
+  alter publication supabase_realtime add table public.mensajes;
+exception when others then null; end $$;
 
--- Mensajes en tiempo real
-alter publication supabase_realtime add table public.mensajes;
+------------------------------------------------------------
+-- 2. SOLICITUDES (día libre, cambio de horario, vacaciones)
+--    Nadie puede leer ni tocar las tablas directamente:
+--    solo a través de las funciones de abajo.
+------------------------------------------------------------
+create table if not exists public.config (k text primary key, v text not null);
+alter table public.config enable row level security;
+
+create table if not exists public.solicitudes (
+  id bigint generated always as identity primary key,
+  creado timestamptz not null default now(),
+  token text not null check (char_length(token) = 64),
+  nombre text not null check (char_length(nombre) between 1 and 80),
+  tipo text not null check (tipo in ('libre','cambio','vac')),
+  desde date not null,
+  hasta date,
+  horario text check (char_length(horario) <= 80),
+  motivo text check (char_length(motivo) <= 400),
+  estado text not null default 'pendiente' check (estado in ('pendiente','aprobada','rechazada')),
+  respuesta text check (char_length(respuesta) <= 300),
+  resuelto timestamptz
+);
+create index if not exists solicitudes_token on public.solicitudes (token, creado desc);
+alter table public.solicitudes enable row level security;
+
+create or replace function public.hcn_hash(p text) returns text
+language sql immutable as $$ select encode(sha256(convert_to(p, 'UTF8')), 'hex') $$;
+
+create or replace function public.hcn_es_admin(p_clave text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from config where k = 'admin' and v = hcn_hash(coalesce(p_clave, '')))
+$$;
+
+-- Trabajador: enviar una solicitud (máximo 10 al día por persona)
+create or replace function public.crear_solicitud(p_token text, p_nombre text, p_tipo text,
+  p_desde date, p_hasta date, p_horario text, p_motivo text) returns bigint
+language plpgsql security definer set search_path = public as $$
+declare nid bigint;
+begin
+  if (select count(*) from solicitudes where token = p_token and creado > now() - interval '1 day') >= 10 then
+    raise exception 'Demasiadas solicitudes hoy';
+  end if;
+  if p_tipo = 'cambio' and coalesce(trim(p_motivo), '') = '' then
+    raise exception 'El cambio de horario necesita motivo';
+  end if;
+  insert into solicitudes (token, nombre, tipo, desde, hasta, horario, motivo)
+  values (p_token, p_nombre, p_tipo, p_desde, p_hasta, nullif(trim(p_horario), ''), nullif(trim(p_motivo), ''))
+  returning id into nid;
+  return nid;
+end $$;
+
+-- Trabajador: ver solo sus solicitudes
+create or replace function public.mis_solicitudes(p_token text) returns setof public.solicitudes
+language sql stable security definer set search_path = public as $$
+  select * from solicitudes where token = p_token order by creado desc limit 50
+$$;
+
+-- Administrador: fijar la clave del servidor (solo funciona la primera vez)
+create or replace function public.admin_inicializar(p_clave text) returns boolean
+language plpgsql security definer set search_path = public as $$
+begin
+  if exists (select 1 from config where k = 'admin') then
+    return hcn_es_admin(p_clave);
+  end if;
+  if char_length(coalesce(p_clave, '')) < 8 then
+    raise exception 'La clave debe tener al menos 8 caracteres';
+  end if;
+  insert into config (k, v) values ('admin', hcn_hash(p_clave));
+  return true;
+end $$;
+
+-- Administrador: ver todas las solicitudes
+create or replace function public.admin_solicitudes(p_clave text) returns setof public.solicitudes
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not hcn_es_admin(p_clave) then raise exception 'No autorizado'; end if;
+  return query select * from solicitudes
+    order by (estado = 'pendiente') desc, creado desc limit 300;
+end $$;
+
+-- Administrador: aprobar o rechazar
+create or replace function public.admin_resolver(p_clave text, p_id bigint, p_estado text, p_respuesta text)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not hcn_es_admin(p_clave) then raise exception 'No autorizado'; end if;
+  if p_estado not in ('aprobada', 'rechazada', 'pendiente') then raise exception 'Estado no válido'; end if;
+  update solicitudes set estado = p_estado, respuesta = nullif(trim(p_respuesta), ''),
+    resuelto = case when p_estado = 'pendiente' then null else now() end
+  where id = p_id;
+end $$;
+
+revoke all on function public.hcn_es_admin(text) from public, anon, authenticated;
+grant execute on function public.crear_solicitud(text, text, text, date, date, text, text) to anon;
+grant execute on function public.mis_solicitudes(text) to anon;
+grant execute on function public.admin_inicializar(text) to anon;
+grant execute on function public.admin_solicitudes(text) to anon;
+grant execute on function public.admin_resolver(text, bigint, text, text) to anon;
+
+-- ¿Olvidaste la clave del servidor? Ejecuta esta línea sola y vuelve a conectar desde la app:
+--   delete from public.config where k = 'admin';
