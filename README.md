@@ -13,6 +13,7 @@ App web para hacer el cuadrante semanal de turnos de la lavandería Cap Negret (
 - Cambios a mano por día: otro turno, libre, vacaciones o baja.
 - Horario por persona, listo para copiar en WhatsApp.
 - Exportar a CSV e imprimir en blanco y negro.
+- Chat con canales (General, Cambios de turno, Chóferes, Lavandería, Logística y oficina), en tiempo real con Supabase.
 
 ## Cómo usarla
 
@@ -28,8 +29,18 @@ Los datos se guardan en el navegador donde se usa (localStorage). Para compartir
 
 En el móvil, abre esa dirección y usa "Añadir a pantalla de inicio" para tenerla como una app.
 
+## Conectar el chat (una sola vez)
+
+1. Crea un proyecto gratis en supabase.com.
+2. En **SQL Editor**, pega el contenido de `supabase.sql` y pulsa **Run**.
+3. En **Project Settings → API**, copia la **Project URL** y la clave **anon public**.
+4. Pégalas en la pestaña **Chat** de la app, o ponlas en `CHAT_CFG` dentro de `index.html` para que todos los móviles se conecten sin configurar nada.
+
+Nota: en esta versión cualquiera con el enlace puede leer y escribir en el chat, y cada persona elige su nombre de la lista. Para algo más cerrado hará falta añadir inicio de sesión.
+
 ## Archivos
 
 - `index.html` — la app completa (HTML, CSS y JavaScript en un solo archivo).
 - `manifest.webmanifest` e `icon.svg` — para instalarla en el móvil.
+- `supabase.sql` — tabla y permisos del chat para Supabase.
 - `.nojekyll` — para que GitHub Pages sirva los archivos tal cual.
