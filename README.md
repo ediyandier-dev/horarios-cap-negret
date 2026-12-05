@@ -56,7 +56,7 @@ WhatsApp solo se usa para enviar a cada trabajador su código (Plantilla → mó
 2. En **SQL Editor**, pega el contenido de `supabase.sql` y pulsa **Run**.
 3. En **Project Settings → API**, copia la **Project URL** y la clave **anon public**.
 4. En la app: Turnos y reglas → **Servidor**: pega los dos datos, inventa una clave de administración del servidor (mínimo 8 caracteres) y pulsa Conectar.
-5. Genera y sube `horarios.json` para que Mi horario sepa dónde enviar las solicitudes.
+5. Pulsa **Publicar horarios** (arriba del panel): los trabajadores lo ven al momento en Mi horario.
 
 Si olvidas la clave del servidor: en Supabase → SQL Editor ejecuta `delete from public.config where k = 'admin';` y vuelve a conectar con una clave nueva.
 

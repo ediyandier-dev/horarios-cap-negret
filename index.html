@@ -66,6 +66,9 @@ html:not(.locked) #gate{display:none}
 .wk button{background:transparent;border-color:rgba(255,255,255,.5);color:#fff}
 .wk strong{font-size:18px;margin:0 6px;white-space:nowrap}
 .tabs{display:flex;gap:4px;overflow-x:auto}
+.wk .pubbtn{background:#fff;color:var(--red);border-color:#fff;font-weight:700}
+.pubdot[hidden]{display:none}.pubdot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#f59e0b;margin-left:8px;vertical-align:1px}
+.pubinfo{font-size:14px;opacity:.95;flex-basis:100%}
 .tabs button{border:0;border-radius:10px 10px 0 0;background:rgba(255,255,255,.15);color:#fff;font-weight:600;flex:none}
 .tabs button[aria-selected=true]{background:var(--bg);color:var(--red)}
 .badge{display:inline-block;min-width:20px;margin-left:6px;padding:0 6px;border-radius:99px;background:#fff;color:var(--red);font-size:13px;line-height:20px;text-align:center}
@@ -80,7 +83,9 @@ html:not(.locked) #gate{display:none}
     <strong id="wkLabel"></strong>
     <button id="next" aria-label="Semana siguiente">→</button>
     <button id="today">Esta semana</button>
+    <button id="pubNow" class="pubbtn">Publicar horarios<span id="pubDot" class="pubdot" hidden></span></button>
     <button id="lock" aria-label="Cerrar sesión de administrador">Cerrar sesión</button>
+    <span id="pubInfo" class="pubinfo"></span>
   </div>
   <nav class="tabs" role="tablist">
     <button role="tab" data-t="semana" aria-selected="true">Semana</button>
@@ -176,8 +181,8 @@ table.g{border-collapse:separate;border-spacing:0;width:100%;min-width:860px}
 <section id="plantilla" hidden>
   <div class="box" style="margin-bottom:14px">
     <h3>App de trabajadores</h3>
-    <p class="hint" style="margin:0 0 10px">Cada persona entra en su app con su código y solo ve su horario. Cuando cambies el cuadrante, genera el archivo y súbelo al repositorio de la app de trabajadores (se publican 8 semanas desde la actual).</p>
-    <div class="bar" style="margin:0"><button id="pubW" class="save">Generar horarios.json</button><button id="pubCopy">Copiar archivo</button><button id="codesCopy">Copiar lista de códigos</button></div>
+    <p class="hint" style="margin:0 0 10px">Cada persona entra en su app con su código y solo ve su horario. Cuando cambies el cuadrante, pulsa “Publicar horarios” (arriba) y los trabajadores lo verán al momento (8 semanas desde la actual). El archivo es solo un respaldo.</p>
+    <div class="bar" style="margin:0"><button id="pubW">Descargar archivo de respaldo</button><button id="pubCopy">Copiar archivo</button><button id="codesCopy">Copiar lista de códigos</button></div>
     <p class="hint" id="pubSt" style="margin:8px 0 0"></p>
   </div>
   <form class="add" id="addF">
@@ -415,7 +420,7 @@ if((S.v||1)<12){S.emps.forEach(e=>{if(e.g==='man')e.off=e.off.filter(d=>d!==5);i
 if(!S.vac)S.vac={days:30,mode:'nat'};if(!S.appUrl)S.appUrl=DEF_URL;S.emps.forEach(e=>{if(!e.vac)e.vac=[]});if((S.v||1)<14)S.v=14;
 if(S.v<15){const O=S.sh.ofi&&S.sh.ofi.O;if(O&&O.s==='08:30'&&O.e==='17:30'){O.e='16:30';O.b=0}S.v=15}
 for(const[g]of GROUPS){if(!S.sh[g])S.sh[g]=JSON.parse(JSON.stringify(DEF_SH[g]));if(!S.min[g])S.min[g]={...DEF_MIN[g]}}
-const save=()=>{try{localStorage.setItem('hcn',JSON.stringify(S))}catch(_){}};
+const save=()=>{try{localStorage.setItem('hcn',JSON.stringify(S));localStorage.setItem('hcn-dirty','1')}catch(_){}if(typeof pubState==='function')pubState()};
 
 const mondayOf=d=>{const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-((x.getDay()+6)%7));return x};
 let mon=mondayOf(new Date());
@@ -752,10 +757,20 @@ async function exportWorkers(weeks=8,onp){
   return JSON.stringify({v:1,gen:new Date().toISOString(),it,s:b64(salt),e:out});
 }
 window.HCN_export=exportWorkers;
+function pubState(){let d=null,t=null;try{d=localStorage.getItem('hcn-dirty');t=localStorage.getItem('hcn-pubt')}catch(_){}
+  const dot=$('pubDot'),inf=$('pubInfo');if(!dot)return;dot.hidden=d!=='1';
+  if(!cfg||!cfg.url||!srvKey()){inf.textContent='Para publicar, conecta el servidor en Turnos y reglas.';return}
+  const tt=t?new Date(t):null;inf.textContent=(d==='1'?'Hay cambios sin publicar. ':'')+(tt?'Última publicación: '+tt.getDate()+'/'+(tt.getMonth()+1)+' a las '+String(tt.getHours()).padStart(2,'0')+':'+String(tt.getMinutes()).padStart(2,'0'):'Todavía no has publicado.')}
+$('pubNow').onclick=async()=>{const b=$('pubNow'),inf=$('pubInfo');
+  if(!cfg||!cfg.url||!srvKey()){inf.textContent='Primero conecta el servidor en Turnos y reglas.';return}
+  b.disabled=true;try{const j=await exportWorkers(8,(k,n)=>{inf.textContent='Preparando horarios… '+k+' de '+n});
+    inf.textContent='Publicando…';await rpc('admin_publicar',{p_clave:srvKey(),p_datos:JSON.parse(j)});
+    try{localStorage.removeItem('hcn-dirty');localStorage.setItem('hcn-pubt',new Date().toISOString())}catch(_){}pubState();inf.textContent='Publicado. Los trabajadores ya lo ven. '+inf.textContent}
+  catch(err){inf.textContent='No se pudo publicar: '+err.message}finally{b.disabled=false}};
 let lastJson='';
 $('pubW').onclick=async()=>{const st=$('pubSt');try{
   lastJson=await exportWorkers(8,(k,n)=>{st.textContent='Cifrando horarios… '+k+' de '+n});
-  st.textContent='Archivo listo ('+Math.round(lastJson.length/1024)+' KB). Súbelo como horarios.json al repositorio de la app de trabajadores.';
+  st.textContent='Archivo de respaldo descargado ('+Math.round(lastJson.length/1024)+' KB). No hace falta subirlo: usa “Publicar horarios”.';
   try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([lastJson],{type:'application/json'}));a.download='horarios.json';a.click()}catch(_){}
  }catch(_){st.textContent='No se pudo generar el archivo en este navegador.'}};
 $('pubCopy').onclick=()=>{if(!lastJson){$('pubSt').textContent='Primero pulsa “Generar horarios.json”.';return}copy(lastJson,$('pubSt'),'Archivo copiado.')};
@@ -776,7 +791,7 @@ $('srvF').onsubmit=async ev=>{ev.preventDefault();const st=$('srvSt');st.textCon
   try{const ok=await rpc('admin_inicializar',{p_clave:$('srvC').value});
     if(!ok){cfg=old;st.textContent='La clave de administración no coincide con la del servidor.';return}
     try{localStorage.setItem('hcn-chat',JSON.stringify(c));localStorage.setItem('hcn-srv',$('srvC').value)}catch(_){}
-    $('srvC').value='';sb=null;sub=null;st.textContent='Conectado. Genera y sube horarios.json para que los trabajadores puedan enviar solicitudes.';loadSols()}
+    $('srvC').value='';sb=null;sub=null;st.textContent='Conectado. Pulsa “Publicar horarios” para que los trabajadores vean su horario y puedan enviar solicitudes.';loadSols();pubState()}
   catch(err){cfg=old;st.textContent='No se pudo conectar: '+err.message}};
 let SOLS=[],TOK={};
 const TIPO={libre:'Día libre',cambio:'Cambio de horario',vac:'Vacaciones'};
@@ -852,6 +867,7 @@ $('q').oninput=renderGrid;$('fg').onchange=renderGrid;
 $('wkLabel').textContent='';
 show(location.hash.slice(1));
 loadSols();
+pubState();
 }
 </script>
 </body>

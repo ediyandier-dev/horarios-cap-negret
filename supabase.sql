@@ -122,3 +122,32 @@ grant execute on function public.admin_resolver(text, bigint, text, text) to ano
 
 -- ¿Olvidaste la clave del servidor? Ejecuta esta línea sola y vuelve a conectar desde la app:
 --   delete from public.config where k = 'admin';
+
+------------------------------------------------------------
+-- 3. HORARIOS PUBLICADOS (botón "Publicar horarios" del panel)
+--    Se guarda el archivo cifrado; cada trabajador solo puede
+--    abrir su parte con su código.
+------------------------------------------------------------
+create table if not exists public.publicado (
+  id int primary key check (id = 1),
+  datos jsonb not null,
+  actualizado timestamptz not null default now()
+);
+alter table public.publicado enable row level security;
+
+create or replace function public.admin_publicar(p_clave text, p_datos jsonb) returns timestamptz
+language plpgsql security definer set search_path = public as $$
+begin
+  if not hcn_es_admin(p_clave) then raise exception 'No autorizado'; end if;
+  insert into publicado (id, datos, actualizado) values (1, p_datos, now())
+  on conflict (id) do update set datos = excluded.datos, actualizado = now();
+  return now();
+end $$;
+
+create or replace function public.horarios_publicados() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select datos from publicado where id = 1
+$$;
+
+grant execute on function public.admin_publicar(text, jsonb) to anon;
+grant execute on function public.horarios_publicados() to anon;
