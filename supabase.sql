@@ -2,7 +2,7 @@
 -- Pega todo esto en Supabase → SQL Editor y pulsa Run. Se puede ejecutar más de una vez.
 
 ------------------------------------------------------------
--- 1. CHAT
+-- 1. CHAT (desactivado en esta versión)
 ------------------------------------------------------------
 create table if not exists public.mensajes (
   id bigint generated always as identity primary key,
@@ -13,11 +13,9 @@ create table if not exists public.mensajes (
 );
 create index if not exists mensajes_canal_creado on public.mensajes (canal, creado desc);
 alter table public.mensajes enable row level security;
+-- Chat desactivado en esta versión: la tabla existe pero nadie puede leer ni escribir desde fuera.
 drop policy if exists "leer mensajes" on public.mensajes;
-create policy "leer mensajes" on public.mensajes for select to anon using (true);
 drop policy if exists "escribir mensajes" on public.mensajes;
-create policy "escribir mensajes" on public.mensajes for insert to anon
-  with check (canal in ('general','cambios','choferes','lavanderia','logistica'));
 do $$ begin
   alter publication supabase_realtime add table public.mensajes;
 exception when others then null; end $$;

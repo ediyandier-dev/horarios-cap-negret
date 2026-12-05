@@ -93,7 +93,6 @@ html:not(.locked) #gate{display:none}
     <button role="tab" data-t="persona">Horario por persona</button>
     <button role="tab" data-t="plantilla">Plantilla</button>
     <button role="tab" data-t="sol">Solicitudes<span id="solBadge" class="badge" hidden></span></button>
-    <button role="tab" data-t="chat">Chat</button>
     <button role="tab" data-t="turnos">Turnos y reglas</button>
   </nav>
 </header>
@@ -211,46 +210,6 @@ table.g{border-collapse:separate;border-spacing:0;width:100%;min-width:860px}
 <section id="sol" hidden>
   <div class="bar"><select id="solF" aria-label="Filtrar solicitudes"><option value="pendiente">Pendientes</option><option value="">Todas</option><option value="aprobada">Aprobadas</option><option value="rechazada">Rechazadas</option></select><button id="solR">Actualizar</button><span class="hint" id="solSt"></span></div>
   <div class="sols" id="solL"></div>
-</section>
-
-<style>
-.chat{max-width:720px}
-.msgs{height:min(60vh,520px);overflow-y:auto;background:var(--card);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}
-.m{max-width:85%;align-self:flex-start;background:var(--bg);border:1px solid var(--line);border-radius:12px 12px 12px 4px;padding:8px 12px}
-.m.me{align-self:flex-end;background:var(--red);color:#fff;border-color:var(--red);border-radius:12px 12px 4px 12px}
-.m b{display:block;font-size:13px}.m.me b{color:#ffe3e5}
-.m p{margin:2px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
-.m time{display:block;font-size:12px;opacity:.7;text-align:right}
-.send{display:flex;gap:8px;margin-top:10px}.send input{flex:1}
-.send button,.save{background:var(--red);color:#fff;border-color:var(--red);font-weight:600}
-.rcx{font:700 20px/1.3 monospace;letter-spacing:.12em;background:var(--card);border:2px dashed var(--red);border-radius:12px;padding:12px;margin:6px 0 8px;text-align:center;user-select:all}
-.setup ol{padding-left:20px}.setup li{margin-bottom:6px}
-.setup label{display:block;font-size:14px;margin:10px 0 4px}.setup input{width:100%}
-</style>
-<section id="chat" hidden class="chat">
-  <div id="chatSetup" class="setup box" hidden>
-    <h3>Conectar el chat</h3>
-    <p class="hint">Para que los mensajes lleguen a todos los móviles, el chat necesita una base de datos compartida (Supabase, gratis). Solo hay que hacerlo una vez. El chat funciona en la versión publicada en GitHub, no dentro de Claude.</p>
-    <ol>
-      <li>Crea una cuenta y un proyecto en supabase.com.</li>
-      <li>En el proyecto, abre <b>SQL Editor</b>, pega el contenido del archivo <code>supabase.sql</code> del repositorio y pulsa <b>Run</b>.</li>
-      <li>En <b>Project Settings → API</b> copia la <b>Project URL</b> y la clave <b>anon public</b> y pégalas aquí.</li>
-    </ol>
-    <form id="cfgF">
-      <label for="cfgU">Project URL</label><input id="cfgU" type="url" placeholder="https://xxxx.supabase.co" required>
-      <label for="cfgK">Clave anon public</label><input id="cfgK" type="text" placeholder="eyJ…" required>
-      <button class="save" style="margin-top:12px">Guardar y conectar</button>
-    </form>
-  </div>
-  <div id="chatMain" hidden>
-    <div class="bar">
-      <select id="chCh" aria-label="Canal"><option value="general">General</option><option value="cambios">Cambios de turno</option><option value="choferes">Chóferes</option><option value="lavanderia">Lavandería</option><option value="logistica">Logística y oficina</option></select>
-      <select id="chMe" aria-label="Quién eres" class="grow"></select>
-    </div>
-    <div class="msgs" id="msgs" aria-live="polite"></div>
-    <form class="send" id="chF"><input id="chT" type="text" maxlength="500" placeholder="Escribe un mensaje…" aria-label="Mensaje" autocomplete="off"><button>Enviar</button></form>
-    <p class="hint" id="chSt"></p>
-  </div>
 </section>
 
 <style>
@@ -810,6 +769,7 @@ $('codesCopy').onclick=()=>copy(GROUPS.map(([g,gn])=>gn+'\n'+S.emps.filter(e=>e.
 const waCode=e=>'https://wa.me/'+e.tel+'?text='+encodeURIComponent('Hola '+e.n.split(' ')[0]+', este es tu código personal para ver tu horario de Cap Negret: '+e.code+'\nEntra aquí: '+S.appUrl+'\nNo se lo pases a nadie.');
 
 // ---------- Servidor y solicitudes ----------
+let cfg=null;try{cfg=JSON.parse(localStorage.getItem('hcn-chat'))}catch(_){}
 const srvKey=()=>{try{return localStorage.getItem('hcn-srv')||''}catch(_){return''}};
 async function rpc(fn,args){if(!cfg||!cfg.url)throw new Error('sin servidor');
   const r=await fetch(cfg.url+'/rest/v1/rpc/'+fn,{method:'POST',headers:Object.assign({'Content-Type':'application/json',apikey:cfg.key},/^eyJ/.test(cfg.key)?{Authorization:'Bearer '+cfg.key}:{}),body:JSON.stringify(args)});
@@ -821,7 +781,7 @@ $('srvF').onsubmit=async ev=>{ev.preventDefault();const st=$('srvSt');st.textCon
   try{const ok=await rpc('admin_inicializar',{p_clave:$('srvC').value});
     if(!ok){cfg=old;st.textContent='La clave de administración no coincide con la del servidor.';return}
     try{localStorage.setItem('hcn-chat',JSON.stringify(c));localStorage.setItem('hcn-srv',$('srvC').value)}catch(_){}
-    $('srvC').value='';sb=null;sub=null;st.textContent='Conectado. Pulsa “Publicar horarios” para que los trabajadores vean su horario y puedan enviar solicitudes.';loadSols();pubState();syncPull()}
+    $('srvC').value='';st.textContent='Conectado. Pulsa “Publicar horarios” para que los trabajadores vean su horario y puedan enviar solicitudes.';loadSols();pubState();syncPull()}
   catch(err){cfg=old;st.textContent='No se pudo conectar: '+err.message}};
 let SOLS=[],TOK={};
 const TIPO={libre:'Día libre',cambio:'Cambio de horario',vac:'Vacaciones'};
@@ -853,40 +813,11 @@ $('solF').onchange=drawSols;$('solR').onclick=()=>{$('solSt').textContent='Actua
 function renderSols(){drawSols();loadSols()}
 setInterval(()=>{if(!document.documentElement.classList.contains('locked'))loadSols()},60000);
 
-// ---------- Chat (Supabase) ----------
-const CHAT_CFG={url:'',key:''}; // al conectar Supabase se rellena aquí para que todos lo tengan sin configurar nada
-let cfg=null;try{cfg=JSON.parse(localStorage.getItem('hcn-chat'))}catch(_){}
-if(CHAT_CFG.url)cfg=CHAT_CFG;
-let sb=null,sub=null,msgs=[],me='';try{me=localStorage.getItem('hcn-me')||''}catch(_){}
-const LIB='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js';
-const loadLib=()=>new Promise((ok,ko)=>{if(window.supabase)return ok();const sc=document.createElement('script');sc.src=LIB;sc.onload=ok;sc.onerror=ko;document.head.appendChild(sc)});
-const st=t=>{$('chSt').textContent=t};
-function tstr(iso){const d=new Date(iso),n=new Date(),hm=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');return d.toDateString()===n.toDateString()?hm:d.getDate()+'/'+(d.getMonth()+1)+' '+hm}
-function drawMsgs(){const box=$('msgs');
-  box.innerHTML=msgs.length?msgs.map(m=>`<div class="m${m.autor===me?' me':''}"><b>${esc(m.autor)}</b><p>${esc(m.texto)}</p><time>${esc(tstr(m.creado))}</time></div>`).join(''):'<p class="hint">Todavía no hay mensajes en este canal.</p>';
-  box.scrollTop=box.scrollHeight}
-async function loadMsgs(){const{data,error}=await sb.from('mensajes').select('*').eq('canal',$('chCh').value).order('creado',{ascending:false}).limit(100);if(error)throw error;msgs=data.reverse();drawMsgs()}
-function subscribe(){if(sub)return;sub=sb.channel('mensajes-hcn').on('postgres_changes',{event:'INSERT',schema:'public',table:'mensajes'},p=>{const m=p.new;if(m.canal===$('chCh').value&&!msgs.some(x=>x.id===m.id)){msgs.push(m);drawMsgs()}}).subscribe()}
-async function renderChat(){
-  const sel=$('chMe');sel.innerHTML='<option value="">¿Quién eres?</option>'+GROUPS.map(([g,gn])=>`<optgroup label="${gn}">`+S.emps.filter(e=>e.g===g).map(e=>`<option${e.n===me?' selected':''}>${esc(e.n)}</option>`).join('')+'</optgroup>').join('');
-  if(!cfg||!cfg.url){$('chatSetup').hidden=false;$('chatMain').hidden=true;return}
-  $('chatSetup').hidden=true;$('chatMain').hidden=false;st('Conectando…');
-  try{await loadLib();if(!sb)sb=window.supabase.createClient(cfg.url,cfg.key);await loadMsgs();subscribe();st(me?'':'Elige tu nombre para poder escribir.')}
-  catch(_){st('No se pudo conectar con el chat. Revisa la conexión a internet o los datos de Supabase.')}
-}
-$('cfgF').onsubmit=ev=>{ev.preventDefault();cfg={url:$('cfgU').value.trim().replace(/\/$/,''),key:$('cfgK').value.trim()};try{localStorage.setItem('hcn-chat',JSON.stringify(cfg))}catch(_){}sb=null;sub=null;renderChat()};
-$('chMe').onchange=ev=>{me=ev.target.value;try{localStorage.setItem('hcn-me',me)}catch(_){}drawMsgs();st('')};
-$('chCh').onchange=()=>{if(sb)loadMsgs().catch(()=>st('No se pudieron cargar los mensajes.'))};
-$('chF').onsubmit=async ev=>{ev.preventDefault();const t=$('chT').value.trim();if(!t||!sb)return;if(!me){st('Elige tu nombre antes de escribir.');$('chMe').focus();return}
-  $('chT').value='';const{data,error}=await sb.from('mensajes').insert({canal:$('chCh').value,autor:me,texto:t}).select().single();
-  if(error){$('chT').value=t;st('No se pudo enviar. Inténtalo otra vez.');return}
-  if(!msgs.some(x=>x.id===data.id)){msgs.push(data);drawMsgs()}st('')};
-
-const tabs=['semana','persona','plantilla','sol','chat','turnos'];
+const tabs=['semana','persona','plantilla','sol','turnos'];
 function show(t){if(!tabs.includes(t))t='semana';
   document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));
   tabs.forEach(x=>$(x).hidden=x!==t);
-  ({semana:renderGrid,persona:renderWho,plantilla:renderEmps,sol:renderSols,chat:renderChat,turnos:renderShifts})[t]();}
+  ({semana:renderGrid,persona:renderWho,plantilla:renderEmps,sol:renderSols,turnos:renderShifts})[t]();}
 document.querySelector('.tabs').onclick=ev=>{const b=ev.target.closest('button');if(b){location.hash=b.dataset.t;show(b.dataset.t)}};
 window.addEventListener('hashchange',()=>show(location.hash.slice(1)));
 const cur=()=>document.querySelector('.tabs [aria-selected=true]').dataset.t;

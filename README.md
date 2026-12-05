@@ -15,7 +15,6 @@ App web para hacer el cuadrante semanal de turnos de la lavandería Cap Negret (
 - Horario por persona, listo para copiar en WhatsApp.
 - App de trabajadores aparte (mi-horario-cap-negret): cada persona tiene un código y solo ve su horario. Desde Plantilla se genera `horarios.json` cifrado y la lista de códigos.
 - Exportar a CSV e imprimir en blanco y negro.
-- Chat con canales (General, Cambios de turno, Chóferes, Lavandería, Logística y oficina), en tiempo real con Supabase.
 
 ## Copia de seguridad
 
@@ -50,7 +49,7 @@ Las solicitudes se guardan en Supabase: las tablas no se pueden leer directament
 
 WhatsApp solo se usa para enviar a cada trabajador su código (Plantilla → móvil → Enviar código).
 
-## Conectar el servidor (una sola vez)
+## Conectar el servidor (una sola vez por ordenador)
 
 1. Crea un proyecto gratis en supabase.com.
 2. En **SQL Editor**, pega el contenido de `supabase.sql` y pulsa **Run**.
@@ -62,10 +61,7 @@ Si olvidas la clave del servidor: en Supabase → SQL Editor ejecuta `delete fro
 
 ## Chat
 
-
-El chat usa el mismo servidor.
-
-Nota: en esta versión cualquiera con el enlace puede leer y escribir en el chat, y cada persona elige su nombre de la lista. Para algo más cerrado hará falta añadir inicio de sesión.
+Pendiente para una versión futura (se quitó para que nadie pueda escribir haciéndose pasar por otro). La tabla `mensajes` sigue en Supabase, sin acceso desde fuera.
 
 ## Archivos
 
