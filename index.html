@@ -294,7 +294,7 @@ table.g{border-collapse:separate;border-spacing:0;width:100%;min-width:860px}
 <div class="dlg" id="jdlg" hidden role="dialog" aria-modal="true" aria-labelledby="jT">
   <div style="width:min(900px,100%)"><h4 id="jT">Justificante</h4><p id="jS"></p>
   <div id="jV" style="max-height:70vh;overflow:auto;background:var(--card);border-radius:10px;display:grid;place-items:center"></div>
-  <div class="bar" style="margin:10px 0 0"><a id="jDl" class="bkimp" download>Descargar</a><button id="jX">Cerrar</button></div></div>
+  <div class="bar" style="margin:10px 0 0"><a id="jDl" class="bkimp" download>Descargar</a><button id="jDlDel" class="save">Descargar y borrar del servidor</button><button id="jX">Cerrar</button></div><p class="hint" id="jMsg" style="margin:6px 0 0"></p></div>
 </div>
 <div class="dlg" id="vdlg" hidden role="dialog" aria-modal="true" aria-labelledby="vT">
   <div><h4 id="vT"></h4><p id="vS"></p>
@@ -821,9 +821,17 @@ $('solL').addEventListener('click',async ev=>{const b=ev.target.closest('[data-j
     const x=SOLS.find(s=>s.id===id),e=TOK[x.token];$('jT').textContent='Justificante · '+(e?e.n:x.nombre);$('jS').textContent=j.nombre;
     $('jV').innerHTML='';if(j.tipo==='application/pdf'){const f=document.createElement('iframe');f.src=url;f.title=j.nombre;f.style.cssText='width:100%;height:65vh;border:0';$('jV').append(f)}
     else{const im=document.createElement('img');im.src=url;im.alt='Justificante de '+(e?e.n:x.nombre);im.style.cssText='max-width:100%;height:auto';$('jV').append(im)}
-    $('jDl').href=url;$('jDl').download=j.nombre;$('jdlg').hidden=false;st.textContent=''}
+    $('jDl').href=url;$('jDl').download=j.nombre;JCUR=id;const dd=$('jDlDel');delete dd.dataset.sure;dd.textContent='Descargar y borrar del servidor';$('jMsg').textContent='';$('jdlg').hidden=false;st.textContent=''}
   catch(err){st.textContent='No se pudo abrir: '+err.message}});
 $('jX').onclick=()=>{$('jdlg').hidden=true;$('jV').innerHTML=''};
+let JCUR=null;
+$('jDlDel').onclick=async()=>{const b=$('jDlDel');
+  if(!b.dataset.sure){b.dataset.sure=1;b.textContent='¿Seguro? Se descarga y se borra del servidor';return}
+  b.disabled=true;try{$('jDl').click();await new Promise(r=>setTimeout(r,800));
+    await rpc('admin_borrar_justificante',{p_clave:srvKey(),p_solicitud:JCUR});
+    $('jdlg').hidden=true;$('jV').innerHTML='';await loadSols();drawSols();$('solSt').textContent='Justificante descargado y borrado del servidor.'}
+  catch(err){$('jMsg').textContent='Se ha descargado, pero no se pudo borrar: '+err.message}
+  finally{b.disabled=false;delete b.dataset.sure;b.textContent='Descargar y borrar del servidor'}};
 $('jdlg').onclick=ev=>{if(ev.target.id==='jdlg'){$('jdlg').hidden=true;$('jV').innerHTML=''}};
 $('solL').onclick=async ev=>{const b=ev.target.closest('[data-a]');if(!b)return;const art=b.closest('.sol'),id=+art.dataset.id,x=SOLS.find(s=>s.id===id),inp=art.querySelector('input');
   b.disabled=true;try{await rpc('admin_resolver',{p_clave:srvKey(),p_id:id,p_estado:b.dataset.a,p_respuesta:inp?inp.value:''});
