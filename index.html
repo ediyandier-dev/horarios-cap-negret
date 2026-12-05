@@ -129,7 +129,11 @@ th .fe{display:block;color:var(--red);font-size:11px;font-weight:700}
 .cov td{font-size:13px;color:var(--mut);background:var(--card)}
 .cov td.miss{color:var(--warn);font-weight:700}
 .legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--mut);margin-top:12px}
+.solban{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;max-width:1200px;margin:14px auto 0;padding:12px 16px;border-radius:12px;background:#fff4d6;border:2px solid #e0a100;color:#5a4100;font-weight:700}
+.solban button{min-height:40px;padding:0 16px;border-radius:10px;border:0;background:var(--red);color:#fff;font-weight:700;cursor:pointer}
+.solban[hidden]{display:none!important}
 </style>
+<div id="solBan" class="solban" role="status" hidden><span id="solBanT"></span><button type="button" id="solBanB">Ver solicitudes</button></div>
 <main>
 <div id="syncBar" class="syncbar" hidden></div>
 <section id="semana">
@@ -823,13 +827,22 @@ $('bkFile').onchange=async ev=>{const f=ev.target.files[0];ev.target.value='';if
 
 // ---------- Exportación para la app de trabajadores ----------
 const b64=u=>{let s='';const a=new Uint8Array(u);for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode.apply(null,a.subarray(i,i+8192));return btoa(s)};
-async function exportWorkers(weeks=8,onp){
+// ---- avisos al móvil: a quién le ha cambiado el horario desde la última publicación
+let NEWSIG={};
+async function avisar(tipo,tokens){if(!cfg||!cfg.url||!srvKey()||!tokens.length)return null;
+  const r=await fetch(cfg.url.replace(/\/$/,'')+'/functions/v1/avisar',{method:'POST',headers:Object.assign({'Content-Type':'application/json',apikey:cfg.key},/^eyJ/.test(cfg.key||'')?{Authorization:'Bearer '+cfg.key}:{}),body:JSON.stringify({clave:srvKey(),tipo,tokens})});
+  if(!r.ok)throw new Error('avisos '+r.status);return r.json()}
+async function cambiados(){let old={};try{old=JSON.parse(localStorage.getItem('hcn-sig'))||{}}catch(_){}const out=[];
+  for(const c in NEWSIG){const o=old[c],n=NEWSIG[c];if(!o)continue;if(Object.keys(n).some(k=>k in o&&o[k]!==n[k]))out.push(await tokenOf(c))}
+  try{localStorage.setItem('hcn-sig',JSON.stringify(NEWSIG))}catch(_){}return out}
+async function exportWorkers(weeks=8,onp){NEWSIG={};
   const it=120000,salt=crypto.getRandomValues(new Uint8Array(16)),te=new TextEncoder();
   const M0=mondayOf(new Date()),W=[];for(let w=0;w<weeks;w++){const M=addD(M0,7*w);W.push({M,P:plan(M)})}
   const out=[];let k=0;
   for(const e of S.emps){
     const yy=new Date().getFullYear();
     const pl={n:e.n,g:GN[e.g],y:yy,vt:S.vac.days,vm:S.vac.mode,vd:vacDates(e,yy),vr:(e.vac||[]).filter(([a,b])=>b>=yy+'-01-01'&&a<=yy+'-12-31'),sb:(cfg&&cfg.url)?{u:cfg.url,k:cfg.key}:null,bh:bolsaOn()?(()=>{const b=bolsaAt(M0)[e.id]||{h:0,f:0};return{h:Math.round(b.h*10)/10,f:b.f}})():null,w:W.map(({M,P})=>({m:key(M),d:P[e.id].map((c,d)=>{const sh=shOf(e,c),fe=isFest(key(addD(M,d)))?1:0,K=key(M);return sh?{a:sh.s,b:sh.e,l:sh.l,c:isCov(c)?GN[c.split(':')[0]]:'',h:Math.round(dur(sh)*100)/100,fe,xt:xMeta(K,e.id,d)==='X'?1:0}:{x:ABS[c]||c,fe}})}))};
+    {const sg={};pl.w.forEach(w=>{const M=parseK(w.m);w.d.forEach((x,i)=>{sg[key(addD(M,i))]=x.a?x.a+'-'+x.b+'|'+(x.c||''):'x:'+x.x})});NEWSIG[e.code.toUpperCase()]=sg}
     const base=await crypto.subtle.importKey('raw',te.encode(e.code.toUpperCase()),'PBKDF2',false,['deriveKey']);
     const ky=await crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:it,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt']);
     const iv=crypto.getRandomValues(new Uint8Array(12));
@@ -848,7 +861,8 @@ $('pubNow').onclick=async()=>{const b=$('pubNow'),inf=$('pubInfo');
   if(!cfg||!cfg.url||!srvKey()){inf.textContent='Primero conecta el servidor en Turnos y reglas.';return}
   b.disabled=true;try{const j=await exportWorkers(8,(k,n)=>{inf.textContent='Preparando horarios… '+k+' de '+n});
     inf.textContent='Publicando…';await rpc('admin_publicar',{p_clave:srvKey(),p_datos:JSON.parse(j)});
-    try{localStorage.removeItem('hcn-dirty');localStorage.setItem('hcn-pubt',new Date().toISOString())}catch(_){}pubState();inf.textContent='Publicado. Los trabajadores ya lo ven. '+inf.textContent}
+    try{localStorage.removeItem('hcn-dirty');localStorage.setItem('hcn-pubt',new Date().toISOString())}catch(_){}pubState();let av='';try{const ch=await cambiados();if(ch.length){const r=await avisar('horario',ch);av=ch.length===1?'1 persona tiene cambios':ch.length+' personas tienen cambios';av+=r&&r.enviados?' · aviso enviado a '+r.enviados+(r.enviados===1?' móvil. ':' móviles. '):' (aún no han activado los avisos). '}}catch(_){av='No se pudieron mandar los avisos. '}
+    inf.textContent='Publicado. Los trabajadores ya lo ven. '+av+inf.textContent}
   catch(err){inf.textContent='No se pudo publicar: '+err.message}finally{b.disabled=false}};
 let lastJson='';
 $('pubW').onclick=async()=>{const st=$('pubSt');try{
@@ -882,7 +896,7 @@ const TIPO={libre:'Día libre',cambio:'Cambio de horario',vac:'Vacaciones'};
 async function loadSols(){if(!cfg||!cfg.url||!srvKey())return;
   try{const toks=await Promise.all(S.emps.map(async e=>[await tokenOf(e.code),e]));TOK=Object.fromEntries(toks);
     SOLS=await rpc('admin_solicitudes',{p_clave:srvKey()});try{JUS=Object.fromEntries((await rpc('admin_justificantes',{p_clave:srvKey()})).map(j=>[Number(j.solicitud_id),j]))}catch(_){JUS={}}const n=SOLS.filter(x=>x.estado==='pendiente').length;
-    const bd=$('solBadge');bd.hidden=!n;bd.textContent=n;if(!$('sol').hidden)drawSols();$('solSt').textContent=''}
+    const bd=$('solBadge');bd.hidden=!n;bd.textContent=n;$('solBan').hidden=!n;$('solBanT').textContent=n===1?'Tienes 1 solicitud sin responder':'Tienes '+n+' solicitudes sin responder';document.title=(n?'('+n+') ':'')+'Horarios Cap Negret';if(!$('sol').hidden)drawSols();$('solSt').textContent=''}
   catch(err){$('solSt').textContent='No se pudieron cargar: '+err.message}}
 const fdd=k=>k?fdate(k):'';
 function drawSols(){const f=$('solF').value,L=$('solL');
@@ -923,8 +937,9 @@ $('jDlDel').onclick=async()=>{const b=$('jDlDel');
 $('jdlg').onclick=ev=>{if(ev.target.id==='jdlg'){$('jdlg').hidden=true;$('jV').innerHTML=''}};
 $('solL').onclick=async ev=>{const b=ev.target.closest('[data-a]');if(!b)return;const art=b.closest('.sol'),id=+art.dataset.id,x=SOLS.find(s=>s.id===id),inp=art.querySelector('input');
   b.disabled=true;try{await rpc('admin_resolver',{p_clave:srvKey(),p_id:id,p_estado:b.dataset.a,p_respuesta:inp?inp.value:''});
-    const msg=b.dataset.a==='aprobada'?applySol(x):'';await loadSols();drawSols();$('solSt').textContent=(msg?msg+' ':'')+'Genera y sube horarios.json para que el trabajador lo vea en su horario.'}
+    const msg=b.dataset.a==='aprobada'?applySol(x):'';if(b.dataset.a!=='pendiente'){avisar('solicitud',[x.token]).catch(()=>{})}await loadSols();drawSols();$('solSt').textContent=(msg?msg+' ':'')+'Pulsa “Publicar horarios” para que el trabajador lo vea en su horario.'}
   catch(err){$('solSt').textContent='No se pudo guardar: '+err.message;b.disabled=false}};
+$('solBanB').onclick=()=>{show('sol');$('solF').value='pendiente';drawSols();window.scrollTo(0,0)};
 $('solF').onchange=drawSols;$('solR').onclick=()=>{$('solSt').textContent='Actualizando…';loadSols().then(drawSols)};
 function renderSols(){drawSols();loadSols()}
 setInterval(()=>{if(!document.documentElement.classList.contains('locked'))loadSols()},60000);

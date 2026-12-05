@@ -283,3 +283,66 @@ begin
     execute 'grant execute on function ' || f || ' to anon';
   end loop;
 end $$;
+
+
+-- 6) Avisos al móvil (Web Push). Se guardan por token cifrado del trabajador, sin nombres.
+create table if not exists public.avisos (
+  endpoint text primary key,
+  token text not null,
+  sub jsonb not null,
+  creado timestamptz not null default now()
+);
+create index if not exists avisos_token on public.avisos(token);
+alter table public.avisos enable row level security;
+
+create or replace function public.guardar_aviso(p_token text, p_sub jsonb) returns boolean
+language plpgsql security definer set search_path = public as $$
+begin
+  if p_token !~ '^[0-9a-f]{64}$' or coalesce(p_sub->>'endpoint','') !~ '^https://' or length(p_sub::text) > 4000 then return false; end if;
+  insert into avisos(endpoint, token, sub) values (p_sub->>'endpoint', p_token, p_sub)
+    on conflict (endpoint) do update set token = excluded.token, sub = excluded.sub, creado = now();
+  delete from avisos where token = p_token and endpoint not in
+    (select endpoint from avisos where token = p_token order by creado desc limit 5);
+  return true;
+end $$;
+
+create or replace function public.borrar_aviso(p_token text, p_endpoint text) returns boolean
+language sql security definer set search_path = public as $$
+  with d as (delete from avisos where token = p_token and endpoint = p_endpoint returning 1) select exists(select 1 from d);
+$$;
+
+create or replace function public.admin_avisos_destinos(p_clave text, p_tokens text[]) returns setof jsonb
+language plpgsql security definer set search_path = public as $$
+begin
+  if not hcn_es_admin(p_clave) then raise exception 'clave incorrecta'; end if;
+  return query select jsonb_build_object('endpoint', endpoint, 'sub', sub) from avisos where token = any(p_tokens);
+end $$;
+
+create or replace function public.admin_borrar_avisos(p_clave text, p_endpoints text[]) returns integer
+language plpgsql security definer set search_path = public as $$
+declare n integer;
+begin
+  if not hcn_es_admin(p_clave) then raise exception 'clave incorrecta'; end if;
+  delete from avisos where endpoint = any(p_endpoints); get diagnostics n = row_count; return n;
+end $$;
+
+do $$ declare f text; begin
+  foreach f in array array['public.guardar_aviso(text, jsonb)','public.borrar_aviso(text, text)',
+    'public.admin_avisos_destinos(text, text[])','public.admin_borrar_avisos(text, text[])'] loop
+    execute 'revoke all on function ' || f || ' from public';
+    execute 'revoke all on function ' || f || ' from authenticated';
+    execute 'grant execute on function ' || f || ' to anon';
+  end loop;
+end $$;
+
+-- Clave privada de envío: guardada en config (sin acceso público); solo se lee con la clave de administrador
+create or replace function public.admin_vapid(p_clave text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+begin
+  if not hcn_es_admin(p_clave) then raise exception 'clave incorrecta'; end if;
+  return jsonb_build_object('pub', (select v from config where k = 'vapid_pub'), 'priv', (select v from config where k = 'vapid_priv'));
+end $$;
+revoke all on function public.admin_vapid(text) from public;
+revoke all on function public.admin_vapid(text) from authenticated;
+grant execute on function public.admin_vapid(text) to anon;
+-- Las claves de envío (vapid_pub / vapid_priv) se guardan en la tabla config. La función de envío está en supabase/functions/avisar.
