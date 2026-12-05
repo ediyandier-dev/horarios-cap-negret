@@ -8,6 +8,7 @@ App web para hacer el cuadrante semanal de turnos de la lavandería Cap Negret (
 - Chóferes: entradas a las 05:00 y 06:30, carné de camión o furgoneta y control de cuántos con carné de camión trabajan cada día.
 - Descansos: días libres fijos por persona, fin de semana libre cada 4 semanas (chóferes y logística) y cada 6 semanas (lavanderos).
 - Domingos: solo trabajan lavanderos y encargadas de lavandería.
+- Suplentes automáticos: cuando un puesto se queda sin nadie (libra una encargada, mantenimiento o logística), la app pone a un suplente marcado en "Puede cubrir", respetando 12 h de descanso y el mínimo de su propio puesto.
 - Avisos: menos de 12 h de descanso entre jornadas y turnos sin la gente mínima.
 - Horas: total de la semana, media de 12 semanas y horas a compensar al año (objetivo: 40 h semanales).
 - Cambios a mano por día: otro turno, libre, vacaciones o baja.

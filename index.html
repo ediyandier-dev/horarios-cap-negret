@@ -79,6 +79,7 @@ table.g{border-collapse:separate;border-spacing:0;width:100%;min-width:860px}
 .c.s1{background:var(--red2)}
 .c.L{color:var(--mut);font-weight:500;font-size:14px;border-style:dashed}
 .c.D{color:var(--red);font-weight:600;font-size:12px;border-style:dashed;border-color:var(--red);white-space:normal;text-align:center}
+.c.cv{background:light-dark(#fff7e6,#3a2a10);border:2px dashed var(--warn);font-size:16px}.c.cv small{color:var(--warn);font-weight:600}
 .c.V,.c.B{background:var(--card);font-size:14px}
 .c.ov::after{content:"";position:absolute;top:4px;right:4px;width:7px;height:7px;border-radius:50%;background:var(--ink)}
 .c.bad{outline:3px solid var(--warn);outline-offset:-3px}
@@ -102,7 +103,7 @@ table.g{border-collapse:separate;border-spacing:0;width:100%;min-width:860px}
   <div class="legend">
     <span>Toca una casilla para cambiar el turno de ese día</span>
     <span>● cambio manual</span>
-    <span>Borde naranja: menos de 12 h de descanso o falta cobertura</span><span>Media en naranja: pasa de 40 h a la semana (contando descansos dobles y fines de semana libres)</span>
+    <span>Borde naranja: menos de 12 h de descanso o falta cobertura</span><span>Casilla naranja discontinua: suplente cubriendo otro puesto</span><span>Media en naranja: pasa de 40 h a la semana (contando descansos dobles y fines de semana libres)</span>
   </div>
 </section>
 
@@ -144,8 +145,8 @@ table.g{border-collapse:separate;border-spacing:0;width:100%;min-width:860px}
     <button type="submit" style="background:var(--red);color:#fff;border-color:var(--red)">Añadir persona</button>
   </form>
   <div class="bar"><input id="q2" class="grow" type="search" placeholder="Buscar en la plantilla…" aria-label="Buscar en la plantilla"><span class="hint" id="cnt"></span></div>
-  <table class="emps"><thead><tr><th>Nombre</th><th>Departamento</th><th>Turno</th><th>Carné</th><th>Días libres fijos</th><th></th></tr></thead><tbody id="empB"></tbody></table>
-  <p class="hint">“Carné” solo aplica a chóferes. Chóferes y logística libran el domingo y tienen un fin de semana libre cada 4 semanas. Los lavanderos libran sus 2 días entre semana y tienen un fin de semana libre cada 6 semanas (esa semana trabajan sus días libres habituales) (se ajusta en “Turnos y reglas”). “Rota” alterna mañana y tarde cada semana. En chóferes, “Rota” reparte quién entra a las 05:00. “Fijo” deja siempre el mismo turno.</p>
+  <table class="emps"><thead><tr><th>Nombre</th><th>Departamento</th><th>Turno</th><th>Carné</th><th>Días libres fijos</th><th>Puede cubrir</th><th></th></tr></thead><tbody id="empB"></tbody></table>
+  <p class="hint">“Puede cubrir”: la app pone a esa persona automáticamente cuando un puesto se queda sin nadie (libra la encargada, mantenimiento, logística…), siempre que pueda dejar su puesto y descanse 12 h. “Carné” solo aplica a chóferes. Chóferes y logística libran el domingo y tienen un fin de semana libre cada 4 semanas. Los lavanderos libran sus 2 días entre semana y tienen un fin de semana libre cada 6 semanas (esa semana trabajan sus días libres habituales) (se ajusta en “Turnos y reglas”). “Rota” alterna mañana y tarde cada semana. En chóferes, “Rota” reparte quién entra a las 05:00. “Fijo” deja siempre el mismo turno.</p>
 </section>
 
 <style>
@@ -239,7 +240,7 @@ const DEF_SH={
   ofi:{O:{l:'Oficina',s:'08:30',e:'17:30',b:60}},
   enc:{M:{l:'Mañana',s:'05:00',e:'13:00'},T:{l:'Tarde',s:'13:00',e:'21:00'}},
   lav:{M:{l:'Mañana',s:'06:00',e:'14:00'},T:{l:'Tarde',s:'14:00',e:'22:00'}},
-  man:{M:{l:'Mañana',s:'05:00',e:'13:00'}}
+  man:{M:{l:'Mañana',s:'05:00',e:'12:00'}}
 };
 const DEF_MIN={cho:{A:2},log:{M:1,T:1},ofi:{},enc:{M:1,T:1},lav:{M:0,T:0},man:{M:1}};
 const DEF_OPEN={cho:[1,1,1,1,1,1,0],log:[1,1,1,1,1,1,0],ofi:[1,1,1,1,1,0,0],enc:[1,1,1,1,1,1,1],lav:[1,1,1,1,1,1,1],man:[1,1,1,1,1,1,0]};
@@ -261,8 +262,9 @@ function seed(){
   add('Encargada mañana','enc','fijo','M',[1,2]);
   add('Encargada tarde','enc','fijo','T',[3,4]);
   for(let k=1;k<=37;k++)add('Lavandero '+k,'lav','rota','M',[(k-1)%4,(k-1)%4+1]);
-  add('Mantenimiento','man','fijo','M',[6,5]);
-  return {v:11,dbl:{on:1,day:5},dblG:{cho:{on:1,day:5,cyc:4},log:{on:1,day:5,cyc:4},lav:{on:1,mode:'finde',cyc:6}},minCam:1,emps:e,sh:JSON.parse(JSON.stringify(DEF_SH)),min:JSON.parse(JSON.stringify(DEF_MIN)),openG:JSON.parse(JSON.stringify(DEF_OPEN)),ov:{}};
+  add('Mantenimiento','man','fijo','M',[6]);
+  const L=n=>e.find(x=>x.n===n);L('Lavandero 1').cub=['enc'];L('Lavandero 2').cub=['enc'];L('Lavandero 3').cub=['enc','man'];L('Lavandero 4').cub=['log'];L('Lavandero 5').cub=['log','man'];L('Lavandero 6').cub=['enc','man'];for(const k of[1,3,6]){const x=L('Lavandero '+k);x.m='fijo';x.f='M'}const l2=L('Lavandero 2');l2.m='fijo';l2.f='T';
+  return {v:12,dbl:{on:1,day:5},dblG:{cho:{on:1,day:5,cyc:4},log:{on:1,day:5,cyc:4},lav:{on:1,mode:'finde',cyc:6},man:{on:1,day:5,cyc:4}},minCam:1,emps:e,sh:JSON.parse(JSON.stringify(DEF_SH)),min:JSON.parse(JSON.stringify(DEF_MIN)),openG:JSON.parse(JSON.stringify(DEF_OPEN)),ov:{}};
 }
 let S;
 try{S=JSON.parse(localStorage.getItem('hcn'))}catch(_){}
@@ -292,6 +294,7 @@ if(S.v<8){
 if(S.v<5){S.emps.forEach(e=>{if(e.n==='Juan (encargado)')e.v='cf'});S.v=5}
 if((S.v||1)<10){for(const g of['cho','log'])if(S.dblG[g]&&!S.dblG[g].cyc)S.dblG[g].cyc=4;S.dblG.lav=S.dblG.lav||{on:1,mode:'finde',cyc:6};let k=0;S.emps.forEach(e=>{if(e.g==='lav'){if(e.off.some(d=>d>4)){const x=k%4;e.off=[x,x+1]}k++}});S.v=10}
 if((S.v||1)<11){const L=S.sh.log;if(L&&L.M&&L.M.e==='16:00')L.M.e='15:00';if(L&&L.T&&L.T.e==='23:00')L.T.e='22:00';if(S.sh.ofi&&S.sh.ofi.O&&S.sh.ofi.O.b==null)S.sh.ofi.O.b=60;S.v=11}
+if((S.v||1)<12){S.emps.forEach(e=>{if(e.g==='man')e.off=e.off.filter(d=>d!==5);if(e.g==='man'&&!e.off.length)e.off=[6]});S.dblG.man=S.dblG.man||{on:1,day:5,cyc:4};if(S.sh.man&&S.sh.man.M&&S.sh.man.M.e==='13:00')S.sh.man.M.e='12:00';const sup={'Lavandero 1':['enc'],'Lavandero 2':['enc'],'Lavandero 3':['enc','man'],'Lavandero 4':['log'],'Lavandero 5':['log','man'],'Lavandero 6':['enc','man']};if(!S.emps.some(e=>e.cub&&e.cub.length))S.emps.forEach(e=>{if(sup[e.n]){e.cub=sup[e.n];if(/^Lavandero [136]$/.test(e.n)){e.m='fijo';e.f='M'}if(e.n==='Lavandero 2'){e.m='fijo';e.f='T'}}});S.v=12}
 for(const[g]of GROUPS){if(!S.sh[g])S.sh[g]=JSON.parse(JSON.stringify(DEF_SH[g]));if(!S.min[g])S.min[g]={...DEF_MIN[g]}}
 const save=()=>{try{localStorage.setItem('hcn',JSON.stringify(S))}catch(_){}};
 
@@ -302,6 +305,8 @@ const key=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+Stri
 const wkNum=d=>Math.round((d-new Date(2024,0,1))/6048e5);
 const fmt=d=>d.getDate()+' '+['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'][d.getMonth()];
 const mins=t=>{const[h,m]=t.split(':').map(Number);return h*60+m};
+const shOf=(e,c)=>{if(c&&c.includes(':')){const[g2,c2]=c.split(':');return(S.sh[g2]||{})[c2]}return S.sh[e.g][c]};
+const isCov=c=>!!c&&c.includes(':');
 
 function plan(M=mon){
   const wk=wkNum(M),K=key(M),P={};
@@ -329,28 +334,53 @@ function plan(M=mon){
     }
   }
   for(const e of S.emps)for(let d=0;d<7;d++){const o=S.ov[K+'|'+e.id+'|'+d];if(o)P[e.id][d]=o}
+  cover(P,wk,K);
   return P;
+}
+function restOK(e,P,d,ns){
+  const pv=d>0?shOf(e,P[e.id][d-1]):null,nx=d<6?shOf(e,P[e.id][d+1]):null;
+  const end=x=>{let t=mins(x.e);if(t<=mins(x.s))t+=1440;return t};
+  if(pv&&1440+mins(ns.s)-end(pv)<720)return false;
+  if(nx&&1440+mins(nx.s)-end(ns)<720)return false;
+  return true;
+}
+function cover(P,wk,K){
+  for(const[g]of GROUPS)for(const c in S.sh[g]){
+    const m=(S.min[g]||{})[c]||0;if(!m)continue;
+    for(let d=0;d<7;d++){
+      if(!S.openG[g][d])continue;
+      let n=S.emps.filter(e=>(e.g===g&&P[e.id][d]===c)||P[e.id][d]===g+':'+c).length;
+      if(n>=m)continue;
+      const cs=S.emps.filter(e=>e.g!==g&&(e.cub||[]).includes(g)&&!S.ov[K+'|'+e.id+'|'+d]&&S.sh[e.g][P[e.id][d]]);
+      const st=cs.length?((wk+d)%cs.length+cs.length)%cs.length:0;
+      for(let j=0;j<cs.length&&n<m;j++){
+        const e=cs[(st+j)%cs.length],own=P[e.id][d],om=(S.min[e.g]||{})[own]||0;
+        if(S.emps.filter(x=>x.g===e.g&&P[x.id][d]===own).length-1<om)continue;
+        if(!restOK(e,P,d,S.sh[g][c]))continue;
+        P[e.id][d]=g+':'+c;n++;
+      }
+    }
+  }
 }
 
 function check(P){
   const bad=new Set(),al=[];
   for(const e of S.emps){
-    const sh=S.sh[e.g];
     for(let d=0;d<6;d++){
-      const a=sh[P[e.id][d]],b=sh[P[e.id][d+1]];
+      const a=shOf(e,P[e.id][d]),b=shOf(e,P[e.id][d+1]);
       if(!a||!b)continue;
       let end=mins(a.e);if(end<=mins(a.s))end+=1440;
       const gap=1440+mins(b.s)-end;
       if(gap<720){bad.add(e.id+'|'+(d+1));al.push(esc(e.n)+': solo '+(gap/60).toFixed(1).replace('.',',')+' h de descanso entre '+DAYS[d].toLowerCase()+' y '+DAYS[d+1].toLowerCase())}
     }
   }
-  const cam=DS.map((_,d)=>S.emps.filter(e=>e.g==='cho'&&e.v==='cf'&&S.sh.cho[P[e.id][d]]).length);
+  const cam=DS.map((_,d)=>S.emps.filter(e=>e.g==='cho'&&e.v==='cf'&&S.sh.cho[P[e.id][d]]||(e.v==='cf'&&String(P[e.id][d]).startsWith('cho:'))).length);
   DS.forEach((_,d)=>{if(S.openG.cho[d]&&cam[d]<(S.minCam||0))al.push('Chóferes '+DAYS[d].toLowerCase()+': '+cam[d]+' con carné de camión trabajando, hacen falta '+S.minCam)});
   const cov={cam};
   for(const[g]of GROUPS){
     cov[g]={};
     for(const c in S.sh[g]){
-      cov[g][c]=DS.map((_,d)=>S.emps.filter(e=>e.g===g&&P[e.id][d]===c).length);
+      cov[g][c]=DS.map((_,d)=>S.emps.filter(e=>(e.g===g&&P[e.id][d]===c)||P[e.id][d]===g+':'+c).length);
       const m=(S.min[g]||{})[c]||0;
       DS.forEach((_,d)=>{if(S.openG[g][d]&&cov[g][c][d]<m)al.push(esc(GN[g])+' '+DAYS[d].toLowerCase()+': '+cov[g][c][d]+' en turno de '+S.sh[g][c].s+', hacen falta '+m)});
     }
@@ -363,7 +393,8 @@ $('fg').innerHTML='<option value="">Todos los departamentos</option>'+GROUPS.map
 $('addG').innerHTML=GROUPS.map(([g,n])=>`<option value="${g}">${n}</option>`).join('');
 
 function cell(e,code,d,P,bad,K){
-  const sh=S.sh[e.g][code],ov=S.ov[K+'|'+e.id+'|'+d]?' ov':'',b=bad.has(e.id+'|'+d)?' bad':'';
+  const sh=shOf(e,code),ov=S.ov[K+'|'+e.id+'|'+d]?' ov':'',b=bad.has(e.id+'|'+d)?' bad':'';
+  if(sh&&isCov(code)){const g2=code.split(':')[0];return`<div class="c cv${ov}${b}" tabindex="0" role="button" data-e="${e.id}" data-d="${d}" aria-label="${esc(DAYS[d]+', '+e.n)}: cubre ${GN[g2]} de ${sh.s} a ${sh.e}">${sh.s}<small>cubre ${GN[g2].split(' ')[0]}</small></div>`}
   const lbl=DAYS[d]+', '+e.n;
   if(sh){const i=Object.keys(S.sh[e.g]).indexOf(code);return`<div class="c s${Math.min(i,1)}${ov}${b}" tabindex="0" role="button" data-e="${e.id}" data-d="${d}" aria-label="${esc(lbl)}: ${sh.s} a ${sh.e}">${sh.s}<small>a ${sh.e}</small></div>`}
   return`<div class="c ${code}${ov}${b}" tabindex="0" role="button" data-e="${e.id}" data-d="${d}" aria-label="${esc(lbl)}: ${ABS[code]||code}">${ABS[code]||code}</div>`;
@@ -371,7 +402,7 @@ function cell(e,code,d,P,bad,K){
 
 function dur(sh){let a=mins(sh.s),b=mins(sh.e);if(b<=a)b+=1440;return(b-a-(sh.b||0))/60}
 function avgMap(){const A={},N=12;for(let w=0;w<N;w++){const P=plan(addD(mon,7*w));for(const e of S.emps)A[e.id]=(A[e.id]||0)+hrs(e,P[e.id])/N}return A}
-function hrs(e,row){return row.reduce((t,c)=>{const s=S.sh[e.g][c];return t+(s?dur(s):0)},0)}
+function hrs(e,row){return row.reduce((t,c)=>{const s=shOf(e,c);return t+(s?dur(s):0)},0)}
 const fh=h=>(Math.round(h*10)/10).toString().replace('.',',')+' h';
 function renderGrid(){
   const P=plan(),AV=avgMap(),{bad,al,cov,cam}=check(P),K=key(mon),q=$('q').value.trim().toLowerCase(),fg=$('fg').value;
@@ -409,7 +440,7 @@ $('grid').addEventListener('keydown',ev=>{if((ev.key==='Enter'||ev.key===' ')&&e
 
 function csv(){
   const P=plan(),rows=[['Departamento','Persona',...DS.map((_,d)=>DAYS[d]+' '+key(addD(mon,d)))]];
-  for(const[g,gn]of GROUPS)for(const e of S.emps.filter(x=>x.g===g))rows.push([gn,e.n,...P[e.id].map(c=>{const s=S.sh[g][c];return s?s.s+'-'+s.e:(ABS[c]||c)})]);
+  for(const[g,gn]of GROUPS)for(const e of S.emps.filter(x=>x.g===g))rows.push([gn,e.n,...P[e.id].map(c=>{const s=shOf(e,c);return s?s.s+'-'+s.e+(isCov(c)?' cubre '+GN[c.split(':')[0]]:''):(ABS[c]||c)})]);
   return rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')).join('\n');
 }
 async function copy(t,msgEl,okTxt){try{await navigator.clipboard.writeText(t);if(msgEl)msgEl.textContent=okTxt}catch(_){if(msgEl)msgEl.textContent='No se pudo copiar desde aquí.'}}
@@ -423,13 +454,13 @@ function renderWho(){
   if(cur&&S.emps.some(e=>e.id===cur))sel.value=cur;
   const e=S.emps.find(x=>x.id===sel.value);if(!e)return;
   const P=plan()[e.id];
-  $('whoDays').innerHTML=P.map((c,d)=>{const s=S.sh[e.g][c];return`<li><span class="d">${DAYS[d]} ${addD(mon,d).getDate()}</span>${s?`<span class="t">${s.s} – ${s.e}<small>${esc(s.l)}</small></span>`:`<span class="t off">${ABS[c]||c}</span>`}</li>`}).join('')+`<li><span class="d">Total semana</span><span class="t">${fh(hrs(e,P))}</span></li>`+(()=>{const av=avgMap()[e.id],ex=(av-40)*52;return`<li><span class="d">Media</span><span class="t">${fh(av)}<small>${ex>0.5?'A compensar al año: unas '+fh(ex)+' (vacaciones o días libres)':'Sin horas extra que compensar'}</small></span></li>`})();
+  $('whoDays').innerHTML=P.map((c,d)=>{const s=shOf(e,c);return`<li><span class="d">${DAYS[d]} ${addD(mon,d).getDate()}</span>${s?`<span class="t">${s.s} – ${s.e}<small>${isCov(c)?'Cubre '+GN[c.split(':')[0]]+' · ':''}${esc(s.l)}</small></span>`:`<span class="t off">${ABS[c]||c}</span>`}</li>`}).join('')+`<li><span class="d">Total semana</span><span class="t">${fh(hrs(e,P))}</span></li>`+(()=>{const av=avgMap()[e.id],ex=(av-40)*52;return`<li><span class="d">Media</span><span class="t">${fh(av)}<small>${ex>0.5?'A compensar al año: unas '+fh(ex)+' (vacaciones o días libres)':'Sin horas extra que compensar'}</small></span></li>`})();
   $('copyMsg').textContent='';
 }
 $('who').onchange=renderWho;
 $('copyWho').onclick=()=>{
   const e=S.emps.find(x=>x.id===$('who').value);if(!e)return;const P=plan()[e.id];
-  const t='Horario '+e.n+' · semana del '+fmt(mon)+'\n'+P.map((c,d)=>{const s=S.sh[e.g][c];return DAYS[d]+': '+(s?s.s+' a '+s.e:ABS[c]||c)}).join('\n');
+  const t='Horario '+e.n+' · semana del '+fmt(mon)+'\n'+P.map((c,d)=>{const s=shOf(e,c);return DAYS[d]+': '+(s?s.s+' a '+s.e+(isCov(c)?' (cubre '+GN[c.split(':')[0]]+')':''):ABS[c]||c)}).join('\n');
   copy(t,$('copyMsg'),'Copiado. Pégalo en WhatsApp.');
 };
 
@@ -443,6 +474,7 @@ function renderEmps(){
 <td><select data-k="mf" aria-label="Turno">${e.g==='ofi'?'':`<option value="rota"${e.m==='rota'?' selected':''}>Rota</option>`}${Object.entries(sh).map(([c,s])=>`<option value="${c}"${e.m==='fijo'&&e.f===c?' selected':''}>Fijo ${s.s}</option>`).join('')}</select></td>
 <td>${e.g==='cho'?`<select data-k="v" aria-label="Carné"><option value="cf"${e.v==='cf'?' selected':''}>Camión y furgoneta</option><option value="f"${e.v!=='cf'?' selected':''}>Solo furgoneta</option></select>`:''}</td>
 <td class="o"><div class="offs">${DS.map((l,d)=>`<button type="button" data-off="${d}" aria-pressed="${e.off.includes(d)}" aria-label="Libre ${DAYS[d]}">${l}</button>`).join('')}</div></td>
+<td class="o"><div class="offs">${GROUPS.filter(([g])=>g!==e.g&&g!=='lav').map(([g,gn])=>`<button type="button" data-cub="${g}" aria-pressed="${(e.cub||[]).includes(g)}" aria-label="Puede cubrir ${gn}">${gn.split(' ')[0].slice(0,4)}</button>`).join('')}</div></td>
 <td><button type="button" class="del" data-del="1">Quitar</button></td></tr>`}).join('');
 }
 $('empB').addEventListener('change',ev=>{
@@ -455,6 +487,7 @@ $('empB').addEventListener('change',ev=>{
 });
 $('empB').addEventListener('click',ev=>{
   const b=ev.target.closest('button');if(!b)return;const tr=b.closest('tr'),e=S.emps.find(x=>x.id===tr.dataset.id);
+  if(b.dataset.cub){const g=b.dataset.cub;e.cub=e.cub||[];e.cub=e.cub.includes(g)?e.cub.filter(x=>x!==g):[...e.cub,g];b.setAttribute('aria-pressed',e.cub.includes(g))}
   if(b.dataset.off){const d=+b.dataset.off;e.off=e.off.includes(d)?e.off.filter(x=>x!==d):[...e.off,d];b.setAttribute('aria-pressed',e.off.includes(d))}
   if(b.dataset.del){if(b.dataset.sure){S.emps=S.emps.filter(x=>x!==e);renderEmps()}else{b.dataset.sure=1;b.textContent='¿Seguro?'}}
   save();
