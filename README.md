@@ -17,6 +17,10 @@ App web para hacer el cuadrante semanal de turnos de la lavandería Cap Negret (
 - Exportar a CSV e imprimir en blanco y negro.
 - Chat con canales (General, Cambios de turno, Chóferes, Lavandería, Logística y oficina), en tiempo real con Supabase.
 
+## Copia de seguridad
+
+Los datos del panel se guardan en el navegador. En Turnos y reglas → **Copia de seguridad**: "Descargar copia" guarda un archivo con toda la plantilla, códigos y reglas; "Restaurar copia" lo recupera en cualquier ordenador. Hazla cada semana. Después de restaurar en otro navegador, vuelve a poner la clave de administración del servidor.
+
 ## Contraseña de administrador
 
 - La primera vez la app pide crear una contraseña y muestra un **código de recuperación**. Guárdalo.

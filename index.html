@@ -169,6 +169,7 @@ table.g{border-collapse:separate;border-spacing:0;width:100%;min-width:860px}
 .offs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .add{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px;padding:12px;background:var(--card);border-radius:12px}
 .del{color:var(--red)}
+.bkimp{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);cursor:pointer}
 .wa{display:inline-flex;align-items:center;padding:0 10px;min-height:36px;border-radius:8px;background:#1f8f4e;color:#fff;text-decoration:none;font-size:13px;font-weight:600;white-space:nowrap}.wa[aria-disabled=true]{opacity:.35;pointer-events:none}
 @media(max-width:700px){.emps thead{display:none}.emps tr{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:10px 0;border-bottom:1px solid var(--line)}.emps td{border:0;padding:0}.emps td:first-child,.emps td.o{grid-column:1/-1}}
 </style>
@@ -269,6 +270,11 @@ table.g{border-collapse:separate;border-spacing:0;width:100%;min-width:860px}
       <label for="vUrl">Dirección de la app Mi horario (se incluye en el WhatsApp con el código)</label><input id="vUrl" type="url">
     </div>
     <p class="hint">Revisa los días de vacaciones con vuestro convenio. Después de cambiar algo, genera y sube horarios.json.</p>
+  </div>
+  <div class="box" style="margin-top:18px;max-width:520px"><h3>Copia de seguridad</h3>
+    <p class="hint" style="margin:0 0 10px">Guarda en un archivo toda la plantilla, códigos, vacaciones, turnos y reglas. Hazla cada semana y siempre antes de cambiar de ordenador o navegador. Guárdala en un sitio seguro: contiene los códigos de los trabajadores.</p>
+    <div class="bar" style="margin:0"><button id="bkDl" class="save">Descargar copia</button><button id="bkCp">Copiar copia</button><label class="bkimp" for="bkFile">Restaurar copia</label><input id="bkFile" type="file" accept=".json,application/json" hidden></div>
+    <p class="hint" id="bkSt" style="margin:8px 0 0"></p><p class="hint" id="bkLast" style="margin:4px 0 0"></p>
   </div>
   <div class="box" style="margin-top:18px;max-width:520px"><h3>Servidor (solicitudes y chat)</h3>
     <p class="hint" style="margin:0">Base de datos Supabase. En Supabase → SQL Editor ejecuta el archivo <code>supabase.sql</code> del repositorio; después pega aquí los datos de Project Settings → API.</p>
@@ -627,6 +633,7 @@ function dblHtml(g){const o=S.dblG[g],gn=GN[g];
   const opts=o.mode==='finde'?[['finde','Sábado + domingo']]:[['5','Sábado + domingo'],['0','Domingo + lunes']];
   return`<div class="row2" data-g="${g}" data-c="dbl" style="flex-wrap:wrap">Descanso doble: <select data-f="dbl" aria-label="Descanso doble ${gn}">${opts.map(([v,l])=>`<option value="${v}"${o.on&&(o.mode==='finde'||o.day===+v)?' selected':''}>${l}</option>`).join('')}<option value="off"${o.on?'':' selected'}>Desactivado</option></select> cada <input type="number" min="2" max="12" data-f="cyc" value="${o.cyc||4}" aria-label="Cada cuántas semanas ${gn}"> semanas</div>`}
 function renderShifts(){
+  bkInfo();
   $('vDays').value=S.vac.days;$('vMode').value=S.vac.mode;$('vUrl').value=S.appUrl;
   if(cfg&&cfg.url){$('srvU').value=cfg.url;$('srvK').value=cfg.key;$('srvSt').textContent=srvKey()?'Conectado.':'Falta la clave de administración del servidor.'}
   $('openD').innerHTML=GROUPS.map(([g,gn])=>`<div class="row2" style="flex-wrap:wrap;margin-bottom:8px"><span style="flex:0 0 12em">${gn}</span><div class="offs">${DS.map((l,d)=>`<button type="button" data-g="${g}" data-d="${d}" aria-pressed="${!!S.openG[g][d]}" aria-label="${gn} trabaja ${DAYS[d]}">${l}</button>`).join('')}</div></div>`).join('');
@@ -707,6 +714,24 @@ $('vL').onclick=ev=>{const b=ev.target.closest('[data-i]');if(!b)return;vE.vac.s
 $('vF').onsubmit=ev=>{ev.preventDefault();let a=$('vA').value,b=$('vB').value;if(!a||!b)return;if(b<a)[a,b]=[b,a];vE.vac.push([a,b]);vE.vac.sort((x,y)=>x[0]<y[0]?-1:1);save();ev.target.reset();renderVac()};
 $('vX').onclick=()=>{$('vdlg').hidden=true;renderEmps()};
 $('vdlg').onclick=ev=>{if(ev.target.id==='vdlg'){$('vdlg').hidden=true;renderEmps()}};
+
+// ---------- Copia de seguridad ----------
+const bkJson=()=>JSON.stringify({app:'horarios-cap-negret',v:1,fecha:new Date().toISOString(),datos:S,servidor:(cfg&&cfg.url)?{url:cfg.url,key:cfg.key}:null});
+const bkMark=()=>{try{localStorage.setItem('hcn-bk',new Date().toISOString())}catch(_){}bkInfo()};
+function bkInfo(){let d=null;try{d=localStorage.getItem('hcn-bk')}catch(_){}
+  if(!d){$('bkLast').textContent='Todavía no has hecho ninguna copia.';return}
+  const t=new Date(d),dias=Math.floor((Date.now()-t)/864e5);$('bkLast').textContent='Última copia: '+t.getDate()+'/'+(t.getMonth()+1)+'/'+t.getFullYear()+(dias>=7?' · hace '+dias+' días, conviene hacer otra':'')}
+$('bkDl').onclick=()=>{try{const n=new Date(),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bkJson()],{type:'application/json'}));a.download='copia-horarios-cap-negret-'+key(n)+'.json';a.click();bkMark();$('bkSt').textContent='Copia descargada.'}catch(_){$('bkSt').textContent='No se pudo descargar aquí. Usa “Copiar copia” y pégala en una nota.'}};
+$('bkCp').onclick=async()=>{try{await navigator.clipboard.writeText(bkJson());bkMark();$('bkSt').textContent='Copia copiada. Pégala en una nota o un correo para guardarla.'}catch(_){$('bkSt').textContent='No se pudo copiar.'}};
+let bkPend=null;
+$('bkFile').onchange=async ev=>{const f=ev.target.files[0];ev.target.value='';if(!f)return;const st=$('bkSt');
+  try{const o=JSON.parse(await f.text());if(o.app!=='horarios-cap-negret'||!o.datos||!Array.isArray(o.datos.emps))throw 0;
+    bkPend=o;const t=new Date(o.fecha);
+    st.innerHTML='';st.append('Copia del '+t.getDate()+'/'+(t.getMonth()+1)+'/'+t.getFullYear()+' con '+o.datos.emps.length+' personas. Sustituirá todo lo que hay ahora en este navegador. ');
+    const b=document.createElement('button');b.textContent='Sí, restaurar';b.className='save';b.style.marginLeft='6px';st.append(b);
+    b.onclick=()=>{S=bkPend.datos;save();if(bkPend.servidor){cfg={url:bkPend.servidor.url,key:bkPend.servidor.key};try{localStorage.setItem('hcn-chat',JSON.stringify(cfg))}catch(_){}}
+      bkPend=null;location.reload()}}
+  catch(_){st.textContent='Ese archivo no es una copia de Horarios Cap Negret.'}};
 
 // ---------- Exportación para la app de trabajadores ----------
 const b64=u=>{let s='';const a=new Uint8Array(u);for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode.apply(null,a.subarray(i,i+8192));return btoa(s)};
