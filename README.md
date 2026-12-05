@@ -42,6 +42,7 @@ Nota: en esta versión cualquiera con el enlace puede leer y escribir en el chat
 ## Archivos
 
 - `index.html` — la app completa (HTML, CSS y JavaScript en un solo archivo).
-- `manifest.webmanifest` e `icon.svg` — para instalarla en el móvil.
+- `logo.png` — logo de Cap Negret para el encabezado.
+- `manifest.webmanifest`, `icon-*.png`, `apple-touch-icon.png` y `favicon.png` — iconos para instalarla en el móvil.
 - `supabase.sql` — tabla y permisos del chat para Supabase.
 - `.nojekyll` — para que GitHub Pages sirva los archivos tal cual.
