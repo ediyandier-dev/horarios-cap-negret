@@ -151,3 +151,27 @@ $$;
 
 grant execute on function public.admin_publicar(text, jsonb) to anon;
 grant execute on function public.horarios_publicados() to anon;
+
+------------------------------------------------------------
+-- 4. AJUSTES DE SEGURIDAD
+--    Las funciones solo las usa la app (rol anon). Cada una se
+--    protege por dentro: las de administración exigen la clave
+--    y las de los trabajadores solo devuelven lo suyo.
+------------------------------------------------------------
+alter function public.hcn_hash(text) set search_path = public, pg_temp;
+do $$
+declare f text;
+begin
+  foreach f in array array[
+    'public.admin_inicializar(text)',
+    'public.admin_publicar(text, jsonb)',
+    'public.admin_resolver(text, bigint, text, text)',
+    'public.admin_solicitudes(text)',
+    'public.crear_solicitud(text, text, text, date, date, text, text)',
+    'public.horarios_publicados()',
+    'public.mis_solicitudes(text)'
+  ] loop
+    execute 'revoke execute on function ' || f || ' from public, authenticated';
+    execute 'grant execute on function ' || f || ' to anon';
+  end loop;
+end $$;
