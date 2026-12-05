@@ -146,7 +146,7 @@ table.g{border-collapse:separate;border-spacing:0;width:100%;min-width:860px}
   </form>
   <div class="bar"><input id="q2" class="grow" type="search" placeholder="Buscar en la plantilla…" aria-label="Buscar en la plantilla"><span class="hint" id="cnt"></span></div>
   <table class="emps"><thead><tr><th>Nombre</th><th>Departamento</th><th>Turno</th><th>Carné</th><th>Días libres fijos</th><th>Puede cubrir</th><th></th></tr></thead><tbody id="empB"></tbody></table>
-  <p class="hint">“Puede cubrir”: la app pone a esa persona automáticamente cuando un puesto se queda sin nadie (libra la encargada, mantenimiento, logística…), siempre que pueda dejar su puesto y descanse 12 h. “Carné” solo aplica a chóferes. Chóferes y logística libran el domingo y tienen un fin de semana libre cada 4 semanas. Los lavanderos libran sus 2 días entre semana y tienen un fin de semana libre cada 6 semanas (esa semana trabajan sus días libres habituales) (se ajusta en “Turnos y reglas”). “Rota” alterna mañana y tarde cada semana. En chóferes, “Rota” reparte quién entra a las 05:00. “Fijo” deja siempre el mismo turno.</p>
+  <p class="hint">“Puede cubrir”: la app pone a esa persona automáticamente cuando un puesto se queda por debajo de su mínimo (libra la encargada, mantenimiento, logística, faltan chóferes a las 05:00 o lavanderos), siempre que pueda dejar su puesto y descanse 12 h. “Carné” solo aplica a chóferes. Chóferes y logística libran el domingo y tienen un fin de semana libre cada 4 semanas. Los lavanderos libran sus 2 días entre semana y tienen un fin de semana libre cada 6 semanas (esa semana trabajan sus días libres habituales) (se ajusta en “Turnos y reglas”). “Rota” alterna mañana y tarde cada semana. En chóferes, “Rota” reparte quién entra a las 05:00. “Fijo” deja siempre el mismo turno.</p>
 </section>
 
 <style>
@@ -234,6 +234,7 @@ const DAYS=['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'
 const DS=['L','M','X','J','V','S','D'];
 const GROUPS=[['cho','Chóferes'],['log','Logística'],['ofi','Oficina'],['enc','Encargadas lavandería'],['lav','Lavanderos'],['man','Mantenimiento']];
 const GN=Object.fromEntries(GROUPS);
+const CUBL={cho:'Chóferes',log:'Logística',ofi:'Oficina',enc:'Encargadas',lav:'Lavanderos',man:'Mantenim.'};
 const DEF_SH={
   cho:{A:{l:'Temprano',s:'05:00',e:'12:00'},B:{l:'Normal',s:'06:30',e:'13:30'}},
   log:{M:{l:'Mañana',s:'08:00',e:'15:00'},T:{l:'Tarde',s:'15:00',e:'22:00'}},
@@ -474,7 +475,7 @@ function renderEmps(){
 <td><select data-k="mf" aria-label="Turno">${e.g==='ofi'?'':`<option value="rota"${e.m==='rota'?' selected':''}>Rota</option>`}${Object.entries(sh).map(([c,s])=>`<option value="${c}"${e.m==='fijo'&&e.f===c?' selected':''}>Fijo ${s.s}</option>`).join('')}</select></td>
 <td>${e.g==='cho'?`<select data-k="v" aria-label="Carné"><option value="cf"${e.v==='cf'?' selected':''}>Camión y furgoneta</option><option value="f"${e.v!=='cf'?' selected':''}>Solo furgoneta</option></select>`:''}</td>
 <td class="o"><div class="offs">${DS.map((l,d)=>`<button type="button" data-off="${d}" aria-pressed="${e.off.includes(d)}" aria-label="Libre ${DAYS[d]}">${l}</button>`).join('')}</div></td>
-<td class="o"><div class="offs">${GROUPS.filter(([g])=>g!==e.g&&g!=='lav').map(([g,gn])=>`<button type="button" data-cub="${g}" aria-pressed="${(e.cub||[]).includes(g)}" aria-label="Puede cubrir ${gn}">${gn.split(' ')[0].slice(0,4)}</button>`).join('')}</div></td>
+<td class="o"><div class="offs">${GROUPS.filter(([g])=>g!==e.g).map(([g,gn])=>`<button type="button" data-cub="${g}" aria-pressed="${(e.cub||[]).includes(g)}" aria-label="Puede cubrir ${gn}">${CUBL[g]}</button>`).join('')}</div></td>
 <td><button type="button" class="del" data-del="1">Quitar</button></td></tr>`}).join('');
 }
 $('empB').addEventListener('change',ev=>{
