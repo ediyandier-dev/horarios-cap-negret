@@ -13,6 +13,7 @@ App web para hacer el cuadrante semanal de turnos de la lavandería Cap Negret (
 - Horas: total de la semana, media de 12 semanas y horas a compensar al año (objetivo: 40 h semanales).
 - Cambios a mano por día: otro turno, libre, vacaciones o baja.
 - Horario por persona, listo para copiar en WhatsApp.
+- App de trabajadores aparte (mi-horario-cap-negret): cada persona tiene un código y solo ve su horario. Desde Plantilla se genera `horarios.json` cifrado y la lista de códigos.
 - Exportar a CSV e imprimir en blanco y negro.
 - Chat con canales (General, Cambios de turno, Chóferes, Lavandería, Logística y oficina), en tiempo real con Supabase.
 

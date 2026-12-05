@@ -143,6 +143,12 @@ table.g{border-collapse:separate;border-spacing:0;width:100%;min-width:860px}
 @media(max-width:700px){.emps thead{display:none}.emps tr{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:10px 0;border-bottom:1px solid var(--line)}.emps td{border:0;padding:0}.emps td:first-child,.emps td.o{grid-column:1/-1}}
 </style>
 <section id="plantilla" hidden>
+  <div class="box" style="margin-bottom:14px">
+    <h3>App de trabajadores</h3>
+    <p class="hint" style="margin:0 0 10px">Cada persona entra en su app con su código y solo ve su horario. Cuando cambies el cuadrante, genera el archivo y súbelo al repositorio de la app de trabajadores (se publican 8 semanas desde la actual).</p>
+    <div class="bar" style="margin:0"><button id="pubW" class="save">Generar horarios.json</button><button id="pubCopy">Copiar archivo</button><button id="codesCopy">Copiar lista de códigos</button></div>
+    <p class="hint" id="pubSt" style="margin:8px 0 0"></p>
+  </div>
   <form class="add" id="addF">
     <input id="addN" type="text" placeholder="Nombre y apellido" required aria-label="Nombre" class="grow" style="flex:1 1 220px">
     <select id="addG" aria-label="Departamento"></select>
@@ -269,10 +275,12 @@ function seed(){
   for(let k=1;k<=37;k++)add('Lavandero '+k,'lav','rota','M',[(k-1)%4,(k-1)%4+1]);
   add('Mantenimiento','man','fijo','M',[6]);
   const L=n=>e.find(x=>x.n===n);L('Lavandero 1').cub=['enc'];L('Lavandero 2').cub=['enc'];L('Lavandero 3').cub=['enc','man'];L('Lavandero 4').cub=['log'];L('Lavandero 5').cub=['log','man'];L('Lavandero 6').cub=['enc','man'];for(const k of[1,3,6]){const x=L('Lavandero '+k);x.m='fijo';x.f='M'}const l2=L('Lavandero 2');l2.m='fijo';l2.f='T';
-  return {v:12,dbl:{on:1,day:5},dblG:{cho:{on:1,day:5,cyc:4},log:{on:1,day:5,cyc:4},lav:{on:1,mode:'finde',cyc:6},man:{on:1,day:5,cyc:4}},minCam:1,emps:e,sh:JSON.parse(JSON.stringify(DEF_SH)),min:JSON.parse(JSON.stringify(DEF_MIN)),openG:JSON.parse(JSON.stringify(DEF_OPEN)),ov:{}};
+  return {v:13,dbl:{on:1,day:5},dblG:{cho:{on:1,day:5,cyc:4},log:{on:1,day:5,cyc:4},lav:{on:1,mode:'finde',cyc:6},man:{on:1,day:5,cyc:4}},minCam:1,emps:e,sh:JSON.parse(JSON.stringify(DEF_SH)),min:JSON.parse(JSON.stringify(DEF_MIN)),openG:JSON.parse(JSON.stringify(DEF_OPEN)),ov:{}};
 }
 let S;
 try{S=JSON.parse(localStorage.getItem('hcn'))}catch(_){}
+const CODE_AB='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const newCode=()=>{const r=new Uint32Array(6);crypto.getRandomValues(r);return Array.from(r,x=>CODE_AB[x%CODE_AB.length]).join('')};
 const GEN=/^(Chófer \d|Encargado chóferes|Logística|Oficina|Encargada|Lavandero|Mantenimiento)/;
 if(S&&S.emps&&(S.v||1)<2){if(!Object.keys(S.ov||{}).length&&S.emps.every(e=>GEN.test(e.n)))S=null;else{S.v=2;S.minCam=1;S.emps.forEach(e=>{if(e.g==='cho'&&!e.v)e.v='f'})}}
 if(!S||!S.emps)S=seed();
@@ -300,6 +308,7 @@ if(S.v<5){S.emps.forEach(e=>{if(e.n==='Juan (encargado)')e.v='cf'});S.v=5}
 if((S.v||1)<10){for(const g of['cho','log'])if(S.dblG[g]&&!S.dblG[g].cyc)S.dblG[g].cyc=4;S.dblG.lav=S.dblG.lav||{on:1,mode:'finde',cyc:6};let k=0;S.emps.forEach(e=>{if(e.g==='lav'){if(e.off.some(d=>d>4)){const x=k%4;e.off=[x,x+1]}k++}});S.v=10}
 if((S.v||1)<11){const L=S.sh.log;if(L&&L.M&&L.M.e==='16:00')L.M.e='15:00';if(L&&L.T&&L.T.e==='23:00')L.T.e='22:00';if(S.sh.ofi&&S.sh.ofi.O&&S.sh.ofi.O.b==null)S.sh.ofi.O.b=60;S.v=11}
 if((S.v||1)<12){S.emps.forEach(e=>{if(e.g==='man')e.off=e.off.filter(d=>d!==5);if(e.g==='man'&&!e.off.length)e.off=[6]});S.dblG.man=S.dblG.man||{on:1,day:5,cyc:4};if(S.sh.man&&S.sh.man.M&&S.sh.man.M.e==='13:00')S.sh.man.M.e='12:00';const sup={'Lavandero 1':['enc'],'Lavandero 2':['enc'],'Lavandero 3':['enc','man'],'Lavandero 4':['log'],'Lavandero 5':['log','man'],'Lavandero 6':['enc','man']};if(!S.emps.some(e=>e.cub&&e.cub.length))S.emps.forEach(e=>{if(sup[e.n]){e.cub=sup[e.n];if(/^Lavandero [136]$/.test(e.n)){e.m='fijo';e.f='M'}if(e.n==='Lavandero 2'){e.m='fijo';e.f='T'}}});S.v=12}
+{const used=new Set();let ch=false;S.emps.forEach(e=>{while(!e.code||used.has(e.code)){e.code=newCode();ch=true}used.add(e.code)});if(ch)try{localStorage.setItem('hcn',JSON.stringify(S))}catch(_){}}
 for(const[g]of GROUPS){if(!S.sh[g])S.sh[g]=JSON.parse(JSON.stringify(DEF_SH[g]));if(!S.min[g])S.min[g]={...DEF_MIN[g]}}
 const save=()=>{try{localStorage.setItem('hcn',JSON.stringify(S))}catch(_){}};
 
@@ -474,7 +483,7 @@ function renderEmps(){
   $('cnt').textContent=S.emps.length+' personas en plantilla';
   $('empB').innerHTML=list.map(e=>{
     const sh=S.sh[e.g];
-    return`<tr data-id="${e.id}"><td><input type="text" data-k="n" value="${esc(e.n)}" aria-label="Nombre"></td>
+    return`<tr data-id="${e.id}"><td><input type="text" data-k="n" value="${esc(e.n)}" aria-label="Nombre"><small class="hint">Código: <b style="font-family:monospace;letter-spacing:.08em">${esc(e.code||"")}</b></small></td>
 <td><select data-k="g" aria-label="Departamento">${GROUPS.map(([g,n])=>`<option value="${g}"${g===e.g?' selected':''}>${n}</option>`).join('')}</select></td>
 <td><select data-k="mf" aria-label="Turno">${e.g==='ofi'?'':`<option value="rota"${e.m==='rota'?' selected':''}>Rota</option>`}${Object.entries(sh).map(([c,s])=>`<option value="${c}"${e.m==='fijo'&&e.f===c?' selected':''}>Fijo ${s.s}</option>`).join('')}</select></td>
 <td>${e.g==='cho'?`<select data-k="v" aria-label="Carné"><option value="cf"${e.v==='cf'?' selected':''}>Camión y furgoneta</option><option value="f"${e.v!=='cf'?' selected':''}>Solo furgoneta</option></select>`:''}</td>
@@ -499,7 +508,7 @@ $('empB').addEventListener('click',ev=>{
 });
 $('q2').oninput=renderEmps;
 $('addF').onsubmit=ev=>{ev.preventDefault();const g=$('addG').value,n=$('addN').value.trim();if(!n)return;
-  const c=Object.keys(S.sh[g]);S.emps.push({id:uid(),n,g,m:g==='ofi'?'fijo':'rota',f:c[0],off:g==='ofi'?[5,6]:[6],...(g==='cho'?{v:'f'}:{})});$('addN').value='';save();renderEmps()};
+  const c=Object.keys(S.sh[g]);S.emps.push({id:uid(),code:newCode(),n,g,m:g==='ofi'?'fijo':'rota',f:c[0],off:g==='ofi'?[5,6]:[6],...(g==='cho'?{v:'f'}:{})});$('addN').value='';save();renderEmps()};
 
 function dblHtml(g){const o=S.dblG[g],gn=GN[g];
   const opts=o.mode==='finde'?[['finde','Sábado + domingo']]:[['5','Sábado + domingo'],['0','Domingo + lunes']];
@@ -512,6 +521,33 @@ $('openD').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;const g
 $('shB').addEventListener('change',ev=>{const r=ev.target.closest('[data-g]'),g=r.dataset.g,c=r.dataset.c,f=ev.target.dataset.f;
   if(f==='dbl'){const v=ev.target.value;const o=S.dblG[g];if(v==='off')o.on=0;else{o.on=1;if(v!=='finde')o.day=+v}}else if(f==='cyc'){S.dblG[g].cyc=Math.max(2,Math.min(12,+ev.target.value||4))}else if(f==='cam'){S.minCam=Math.max(0,+ev.target.value||0)}else if(f==='min'){S.min[g]=S.min[g]||{};S.min[g][c]=Math.max(0,+ev.target.value||0)}else if(f==='b')S.sh[g][c].b=Math.max(0,+ev.target.value||0);else if(ev.target.value)S.sh[g][c][f]=ev.target.value;save();if(f==='s')renderShifts()});
 $('reset').onclick=ev=>{const b=ev.target;if(b.dataset.sure){S=seed();save();delete b.dataset.sure;b.textContent='Restaurar datos de ejemplo';$('resetMsg').textContent='Datos de ejemplo restaurados.';renderShifts()}else{b.dataset.sure=1;b.textContent='Pulsa otra vez para borrar todo'}};
+
+// ---------- Exportación para la app de trabajadores ----------
+const b64=u=>{let s='';const a=new Uint8Array(u);for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode.apply(null,a.subarray(i,i+8192));return btoa(s)};
+async function exportWorkers(weeks=8,onp){
+  const it=120000,salt=crypto.getRandomValues(new Uint8Array(16)),te=new TextEncoder();
+  const M0=mondayOf(new Date()),W=[];for(let w=0;w<weeks;w++){const M=addD(M0,7*w);W.push({M,P:plan(M)})}
+  const out=[];let k=0;
+  for(const e of S.emps){
+    const pl={n:e.n,g:GN[e.g],w:W.map(({M,P})=>({m:key(M),d:P[e.id].map(c=>{const sh=shOf(e,c);return sh?{a:sh.s,b:sh.e,l:sh.l,c:isCov(c)?GN[c.split(':')[0]]:'',h:Math.round(dur(sh)*100)/100}:{x:ABS[c]||c}})}))};
+    const base=await crypto.subtle.importKey('raw',te.encode(e.code.toUpperCase()),'PBKDF2',false,['deriveKey']);
+    const ky=await crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:it,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt']);
+    const iv=crypto.getRandomValues(new Uint8Array(12));
+    const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},ky,te.encode(JSON.stringify(pl)));
+    out.push({i:b64(iv),c:b64(ct)});if(onp)onp(++k,S.emps.length);
+  }
+  for(let i=out.length-1;i>0;i--){const j=crypto.getRandomValues(new Uint32Array(1))[0]%(i+1);[out[i],out[j]]=[out[j],out[i]]}
+  return JSON.stringify({v:1,gen:new Date().toISOString(),it,s:b64(salt),e:out});
+}
+window.HCN_export=exportWorkers;
+let lastJson='';
+$('pubW').onclick=async()=>{const st=$('pubSt');try{
+  lastJson=await exportWorkers(8,(k,n)=>{st.textContent='Cifrando horarios… '+k+' de '+n});
+  st.textContent='Archivo listo ('+Math.round(lastJson.length/1024)+' KB). Súbelo como horarios.json al repositorio de la app de trabajadores.';
+  try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([lastJson],{type:'application/json'}));a.download='horarios.json';a.click()}catch(_){}
+ }catch(_){st.textContent='No se pudo generar el archivo en este navegador.'}};
+$('pubCopy').onclick=()=>{if(!lastJson){$('pubSt').textContent='Primero pulsa “Generar horarios.json”.';return}copy(lastJson,$('pubSt'),'Archivo copiado.')};
+$('codesCopy').onclick=()=>copy(GROUPS.map(([g,gn])=>gn+'\n'+S.emps.filter(e=>e.g===g).map(e=>'  '+e.n+': '+e.code).join('\n')).join('\n\n'),$('pubSt'),'Lista de códigos copiada. Dale a cada persona solo el suyo.');
 
 // ---------- Chat (Supabase) ----------
 const CHAT_CFG={url:'',key:''}; // al conectar Supabase se rellena aquí para que todos lo tengan sin configurar nada
