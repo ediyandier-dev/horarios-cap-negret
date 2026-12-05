@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Horarios Cap Negret</title>
+<script>document.documentElement.classList.add('locked');try{if(sessionStorage.getItem('hcn-ok')==='1')document.documentElement.classList.remove('locked')}catch(_){}</script>
 <meta name="theme-color" content="#c8101e">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.png" type="image/png">
@@ -29,6 +30,30 @@ input,select{font-size:16px;border:1px solid var(--line);background:var(--bg);bo
 </style>
 </head>
 <body>
+<style>
+html.locked body>*:not(#gate){visibility:hidden}
+#gate{position:fixed;inset:0;z-index:50;background:var(--red);display:grid;place-items:center;padding:20px;overflow:auto}
+html:not(.locked) #gate{display:none}
+#gate .card{background:var(--bg);border-radius:18px;padding:24px;width:min(420px,100%);box-shadow:0 10px 30px rgba(0,0,0,.25)}
+#gate img{display:block;width:96px;margin:0 auto 10px}
+#gate h2{margin:0 0 4px;font-size:22px;text-align:center}
+#gate p{margin:0 0 14px;color:var(--mut);text-align:center;font-size:15px}
+#gate label{display:block;font-size:14px;font-weight:600;margin:10px 0 4px}
+#gate input{width:100%}
+#gate .go{width:100%;margin-top:14px;background:var(--red);color:#fff;border-color:var(--red);font-weight:700;min-height:50px;font-size:17px}
+#gate .link{border:0;background:none;color:var(--red);text-decoration:underline;width:100%;margin-top:8px}
+#gate .rc{font:700 22px/1.3 monospace;letter-spacing:.12em;text-align:center;background:var(--card);border:2px dashed var(--red);border-radius:12px;padding:14px;margin:8px 0;user-select:all;word-break:break-all}
+#gate .gerr{color:var(--warn);font-weight:600;text-align:center;min-height:1.4em;margin:10px 0 0}
+</style>
+<div id="gate" role="dialog" aria-modal="true" aria-labelledby="gT">
+  <div class="card">
+    <img src="logo.svg" alt="Cap Negret Lavanderías">
+    <h2 id="gT">Administración</h2>
+    <p id="gP"></p>
+    <form id="gF"></form>
+    <p class="gerr" id="gE" role="alert"></p>
+  </div>
+</div>
 
 <style>
 .top{background:var(--red);color:#fff;padding:18px max(4vw,16px) 0}
@@ -53,6 +78,7 @@ input,select{font-size:16px;border:1px solid var(--line);background:var(--bg);bo
     <strong id="wkLabel"></strong>
     <button id="next" aria-label="Semana siguiente">→</button>
     <button id="today">Esta semana</button>
+    <button id="lock" aria-label="Cerrar sesión de administrador">Cerrar sesión</button>
   </div>
   <nav class="tabs" role="tablist">
     <button role="tab" data-t="semana" aria-selected="true">Semana</button>
@@ -169,6 +195,7 @@ table.g{border-collapse:separate;border-spacing:0;width:100%;min-width:860px}
 .m time{display:block;font-size:12px;opacity:.7;text-align:right}
 .send{display:flex;gap:8px;margin-top:10px}.send input{flex:1}
 .send button,.save{background:var(--red);color:#fff;border-color:var(--red);font-weight:600}
+.rcx{font:700 20px/1.3 monospace;letter-spacing:.12em;background:var(--card);border:2px dashed var(--red);border-radius:12px;padding:12px;margin:6px 0 8px;text-align:center;user-select:all}
 .setup ol{padding-left:20px}.setup li{margin-bottom:6px}
 .setup label{display:block;font-size:14px;margin:10px 0 4px}.setup input{width:100%}
 </style>
@@ -211,6 +238,22 @@ table.g{border-collapse:separate;border-spacing:0;width:100%;min-width:860px}
   <p class="hint">Columnas: entrada, salida y minutos de pausa que no cuentan como trabajo. Horas de salida y días libres son una suposición inicial: ajústalas a lo real. Todo se guarda en este navegador.</p>
   <div class="box" style="margin-bottom:14px"><h3>Días que trabaja cada departamento</h3><div id="openD"></div></div>
   <div class="sh" id="shB"></div>
+  <div class="box" style="margin-top:18px;max-width:520px"><h3>Contraseña de administrador</h3>
+    <form id="pwF" class="setup">
+      <label for="pwOld">Contraseña actual</label><input id="pwOld" type="password" autocomplete="current-password" required>
+      <label for="pwNew">Contraseña nueva (mínimo 6 caracteres)</label><input id="pwNew" type="password" autocomplete="new-password" minlength="6" required>
+      <label for="pwNew2">Repite la contraseña nueva</label><input id="pwNew2" type="password" autocomplete="new-password" minlength="6" required>
+      <button class="save" style="margin-top:12px">Cambiar contraseña</button>
+    </form>
+    <p class="hint" id="pwSt"></p>
+    <form id="rcF" class="setup" style="margin-top:14px;border-top:1px solid var(--line);padding-top:10px">
+      <b>Código de recuperación</b>
+      <p class="hint" style="margin:4px 0 0">Genera uno nuevo si lo has perdido. El anterior dejará de servir.</p>
+      <label for="rcPw">Contraseña actual</label><input id="rcPw" type="password" autocomplete="current-password" required>
+      <button class="save" style="margin-top:12px">Generar código nuevo</button>
+    </form>
+    <div id="rcOut"></div>
+  </div>
   <div class="bar" style="margin-top:18px"><button id="reset">Restaurar datos de ejemplo</button><span class="hint" id="resetMsg"></span></div>
 </section>
 </main>
@@ -483,7 +526,7 @@ function renderEmps(){
   $('cnt').textContent=S.emps.length+' personas en plantilla';
   $('empB').innerHTML=list.map(e=>{
     const sh=S.sh[e.g];
-    return`<tr data-id="${e.id}"><td><input type="text" data-k="n" value="${esc(e.n)}" aria-label="Nombre"><small class="hint">Código: <b style="font-family:monospace;letter-spacing:.08em">${esc(e.code||"")}</b></small></td>
+    return`<tr data-id="${e.id}"><td><input type="text" data-k="n" value="${esc(e.n)}" aria-label="Nombre"><small class="hint">Código: <b style="font-family:monospace;letter-spacing:.08em">${esc(e.code||"")}</b> <button type="button" data-regen="1" style="min-height:32px;padding:2px 8px;font-size:12px">Nuevo código</button></small></td>
 <td><select data-k="g" aria-label="Departamento">${GROUPS.map(([g,n])=>`<option value="${g}"${g===e.g?' selected':''}>${n}</option>`).join('')}</select></td>
 <td><select data-k="mf" aria-label="Turno">${e.g==='ofi'?'':`<option value="rota"${e.m==='rota'?' selected':''}>Rota</option>`}${Object.entries(sh).map(([c,s])=>`<option value="${c}"${e.m==='fijo'&&e.f===c?' selected':''}>Fijo ${s.s}</option>`).join('')}</select></td>
 <td>${e.g==='cho'?`<select data-k="v" aria-label="Carné"><option value="cf"${e.v==='cf'?' selected':''}>Camión y furgoneta</option><option value="f"${e.v!=='cf'?' selected':''}>Solo furgoneta</option></select>`:''}</td>
@@ -501,6 +544,7 @@ $('empB').addEventListener('change',ev=>{
 });
 $('empB').addEventListener('click',ev=>{
   const b=ev.target.closest('button');if(!b)return;const tr=b.closest('tr'),e=S.emps.find(x=>x.id===tr.dataset.id);
+  if(b.dataset.regen){if(b.dataset.sure){const used=new Set(S.emps.map(x=>x.code));let c;do c=newCode();while(used.has(c));e.code=c;save();renderEmps();$('pubSt').textContent='Código nuevo para '+e.n+': '+c+'. Genera y sube horarios.json para que el antiguo deje de funcionar.';return}else{b.dataset.sure=1;b.textContent='¿Seguro?';return}}
   if(b.dataset.cub){const g=b.dataset.cub;e.cub=e.cub||[];e.cub=e.cub.includes(g)?e.cub.filter(x=>x!==g):[...e.cub,g];b.setAttribute('aria-pressed',e.cub.includes(g))}
   if(b.dataset.off){const d=+b.dataset.off;e.off=e.off.includes(d)?e.off.filter(x=>x!==d):[...e.off,d];b.setAttribute('aria-pressed',e.off.includes(d))}
   if(b.dataset.del){if(b.dataset.sure){S.emps=S.emps.filter(x=>x!==e);renderEmps()}else{b.dataset.sure=1;b.textContent='¿Seguro?'}}
@@ -521,6 +565,60 @@ $('openD').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;const g
 $('shB').addEventListener('change',ev=>{const r=ev.target.closest('[data-g]'),g=r.dataset.g,c=r.dataset.c,f=ev.target.dataset.f;
   if(f==='dbl'){const v=ev.target.value;const o=S.dblG[g];if(v==='off')o.on=0;else{o.on=1;if(v!=='finde')o.day=+v}}else if(f==='cyc'){S.dblG[g].cyc=Math.max(2,Math.min(12,+ev.target.value||4))}else if(f==='cam'){S.minCam=Math.max(0,+ev.target.value||0)}else if(f==='min'){S.min[g]=S.min[g]||{};S.min[g][c]=Math.max(0,+ev.target.value||0)}else if(f==='b')S.sh[g][c].b=Math.max(0,+ev.target.value||0);else if(ev.target.value)S.sh[g][c][f]=ev.target.value;save();if(f==='s')renderShifts()});
 $('reset').onclick=ev=>{const b=ev.target;if(b.dataset.sure){S=seed();save();delete b.dataset.sure;b.textContent='Restaurar datos de ejemplo';$('resetMsg').textContent='Datos de ejemplo restaurados.';renderShifts()}else{b.dataset.sure=1;b.textContent='Pulsa otra vez para borrar todo'}};
+
+// ---------- Contraseña de administrador ----------
+const AUTH_K='hcn-auth';
+const getAuth=()=>{try{return JSON.parse(localStorage.getItem(AUTH_K))}catch(_){return null}};
+const setAuth=a=>{try{localStorage.setItem(AUTH_K,JSON.stringify(a))}catch(_){}};
+const hx=u=>Array.from(new Uint8Array(u),b=>b.toString(16).padStart(2,'0')).join('');
+async function pbk(pw,saltHex){const te=new TextEncoder(),salt=Uint8Array.from(saltHex.match(/../g),h=>parseInt(h,16));
+  const k=await crypto.subtle.importKey('raw',te.encode(pw),'PBKDF2',false,['deriveBits']);
+  return hx(await crypto.subtle.deriveBits({name:'PBKDF2',salt,iterations:150000,hash:'SHA-256'},k,256))}
+const rnd=n=>hx(crypto.getRandomValues(new Uint8Array(n)));
+const newRecovery=()=>{const r=new Uint32Array(12);crypto.getRandomValues(r);const c=Array.from(r,x=>CODE_AB[x%CODE_AB.length]).join('');return c.slice(0,4)+'-'+c.slice(4,8)+'-'+c.slice(8)};
+const normRc=c=>c.toUpperCase().replace(/[^A-Z0-9]/g,'');
+async function savePw(pw,keepRc){const a=getAuth()||{};a.s=rnd(16);a.h=await pbk(pw,a.s);let rc=null;
+  if(!keepRc){rc=newRecovery();a.rs=rnd(16);a.rh=await pbk(normRc(rc),a.rs)}setAuth(a);return rc}
+function unlockUI(){document.documentElement.classList.remove('locked');try{sessionStorage.setItem('hcn-ok','1')}catch(_){}show(location.hash.slice(1)||cur())}
+function gate(mode){
+  const F=$('gF'),E=$('gE');E.textContent='';
+  const pwIn=(id,l,ac)=>`<label for="${id}">${l}</label><input id="${id}" type="password" autocomplete="${ac}" required minlength="6">`;
+  if(mode==='create'){$('gP').textContent='Crea la contraseña para entrar en la gestión de horarios. Mínimo 6 caracteres.';
+    F.innerHTML=pwIn('g1','Contraseña nueva','new-password')+pwIn('g2','Repite la contraseña','new-password')+'<button class="go">Crear contraseña</button>';}
+  else if(mode==='login'){$('gP').textContent='Introduce la contraseña de administrador.';
+    F.innerHTML=pwIn('g1','Contraseña','current-password')+'<button class="go">Entrar</button><button type="button" class="link" id="forgot">He olvidado la contraseña</button>';
+    $('forgot').onclick=()=>gate('recover');}
+  else if(mode==='recover'){$('gP').textContent='Escribe el código de recuperación que guardaste al crear la contraseña y elige una nueva.';
+    F.innerHTML='<label for="g0">Código de recuperación</label><input id="g0" type="text" autocapitalize="characters" spellcheck="false" required placeholder="XXXX-XXXX-XXXX">'+pwIn('g1','Contraseña nueva','new-password')+pwIn('g2','Repite la contraseña','new-password')+'<button class="go">Cambiar contraseña</button><button type="button" class="link" id="back">Volver</button>';
+    $('back').onclick=()=>gate('login');}
+  F.onsubmit=async ev=>{ev.preventDefault();E.textContent='';const b=F.querySelector('.go');b.disabled=true;
+    try{
+      if(mode==='login'){const a=getAuth();if(await pbk($('g1').value,a.s)===a.h)unlockUI();else E.textContent='Contraseña incorrecta.';return}
+      if($('g1').value!==$('g2').value){E.textContent='Las contraseñas no coinciden.';return}
+      if(mode==='recover'){const a=getAuth();if(!a||await pbk(normRc($('g0').value),a.rs)!==a.rh){E.textContent='El código de recuperación no es correcto.';return}}
+      const rc=await savePw($('g1').value,false);showRc(rc);
+    }catch(_){E.textContent='No se pudo comprobar. Inténtalo otra vez.'}finally{b.disabled=false}};
+  const f=F.querySelector('input');if(f)f.focus();
+}
+function showRc(rc){
+  $('gP').textContent='Guarda este código de recuperación (foto, nota o papel). Si olvidas la contraseña, con él podrás poner una nueva. Solo se muestra ahora.';
+  $('gF').innerHTML=`<div class="rc">${rc}</div><button type="button" class="link" id="rcCopy">Copiar código</button><button class="go">Ya lo he guardado, entrar</button>`;
+  $('rcCopy').onclick=()=>copy(rc,$('gE'),'Código copiado.');
+  $('gF').onsubmit=ev=>{ev.preventDefault();unlockUI()};
+}
+if(document.documentElement.classList.contains('locked'))gate(getAuth()&&getAuth().h?'login':'create');
+$('lock').onclick=()=>{try{sessionStorage.removeItem('hcn-ok')}catch(_){}document.documentElement.classList.add('locked');gate(getAuth()&&getAuth().h?'login':'create')};
+$('rcF').onsubmit=async ev=>{ev.preventDefault();const a=getAuth(),o=$('rcOut');
+  try{if(!a||await pbk($('rcPw').value,a.s)!==a.h){o.innerHTML='<p class="hint">La contraseña no es correcta.</p>';return}
+    const rc=newRecovery();a.rs=rnd(16);a.rh=await pbk(normRc(rc),a.rs);setAuth(a);ev.target.reset();
+    o.innerHTML=`<p class="hint">Tu código nuevo (guárdalo, solo se muestra ahora):</p><div class="rcx">${rc}</div><button type="button" id="rcC2">Copiar código</button> <span class="hint" id="rcS2"></span>`;
+    $('rcC2').onclick=()=>copy(rc,$('rcS2'),'Copiado.')}
+  catch(_){o.innerHTML='<p class="hint">No se pudo generar el código.</p>'}};
+$('pwF').onsubmit=async ev=>{ev.preventDefault();const st=$('pwSt'),a=getAuth();
+  try{if(!a||await pbk($('pwOld').value,a.s)!==a.h){st.textContent='La contraseña actual no es correcta.';return}
+    if($('pwNew').value!==$('pwNew2').value){st.textContent='Las contraseñas nuevas no coinciden.';return}
+    await savePw($('pwNew').value,true);ev.target.reset();st.textContent='Contraseña cambiada. Tu código de recuperación sigue siendo el mismo.'}
+  catch(_){st.textContent='No se pudo cambiar la contraseña.'}};
 
 // ---------- Exportación para la app de trabajadores ----------
 const b64=u=>{let s='';const a=new Uint8Array(u);for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode.apply(null,a.subarray(i,i+8192));return btoa(s)};
