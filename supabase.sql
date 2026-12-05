@@ -216,3 +216,70 @@ revoke execute on function public.admin_leer_panel(text) from public, authentica
 revoke execute on function public.admin_guardar_panel(text, jsonb, bigint) from public, authenticated;
 grant execute on function public.admin_leer_panel(text) to anon;
 grant execute on function public.admin_guardar_panel(text, jsonb, bigint) to anon;
+------------------------------------------------------------
+-- 6. JUSTIFICANTES DE LAS SOLICITUDES (foto o PDF)
+--    El trabajador solo puede adjuntar a sus propias solicitudes.
+--    Solo el panel (con la clave de administración) puede verlos y borrarlos.
+--    Pueden contener datos de salud: se borran a mano desde el panel.
+------------------------------------------------------------
+create table if not exists public.justificantes (
+  solicitud_id bigint primary key references public.solicitudes(id) on delete cascade,
+  nombre text not null check (char_length(nombre) between 1 and 120),
+  tipo text not null check (tipo in ('image/jpeg','image/png','image/webp','application/pdf')),
+  datos text not null check (char_length(datos) <= 4500000),
+  subido timestamptz not null default now()
+);
+alter table public.justificantes enable row level security;
+
+create or replace function public.adjuntar_justificante(p_token text, p_solicitud bigint, p_nombre text, p_tipo text, p_datos text) returns boolean
+language plpgsql security definer set search_path = public as $$
+begin
+  if not exists (select 1 from solicitudes where id = p_solicitud and token = p_token) then
+    raise exception 'No autorizado';
+  end if;
+  insert into justificantes (solicitud_id, nombre, tipo, datos) values (p_solicitud, p_nombre, p_tipo, p_datos)
+  on conflict (solicitud_id) do update set nombre = excluded.nombre, tipo = excluded.tipo, datos = excluded.datos, subido = now();
+  return true;
+end $$;
+
+create or replace function public.mis_justificantes(p_token text) returns setof bigint
+language sql stable security definer set search_path = public as $$
+  select j.solicitud_id from justificantes j join solicitudes s on s.id = j.solicitud_id where s.token = p_token
+$$;
+
+create or replace function public.admin_justificantes(p_clave text) returns table (solicitud_id bigint, nombre text, tipo text, subido timestamptz)
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not hcn_es_admin(p_clave) then raise exception 'No autorizado'; end if;
+  return query select j.solicitud_id, j.nombre, j.tipo, j.subido from justificantes j;
+end $$;
+
+create or replace function public.admin_ver_justificante(p_clave text, p_solicitud bigint) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not hcn_es_admin(p_clave) then raise exception 'No autorizado'; end if;
+  return (select jsonb_build_object('nombre', nombre, 'tipo', tipo, 'datos', datos) from justificantes where solicitud_id = p_solicitud);
+end $$;
+
+create or replace function public.admin_borrar_justificante(p_clave text, p_solicitud bigint) returns boolean
+language plpgsql security definer set search_path = public as $$
+begin
+  if not hcn_es_admin(p_clave) then raise exception 'No autorizado'; end if;
+  delete from justificantes where solicitud_id = p_solicitud;
+  return found;
+end $$;
+
+do $$
+declare f text;
+begin
+  foreach f in array array[
+    'public.adjuntar_justificante(text, bigint, text, text, text)',
+    'public.mis_justificantes(text)',
+    'public.admin_justificantes(text)',
+    'public.admin_ver_justificante(text, bigint)',
+    'public.admin_borrar_justificante(text, bigint)'
+  ] loop
+    execute 'revoke execute on function ' || f || ' from public, authenticated';
+    execute 'grant execute on function ' || f || ' to anon';
+  end loop;
+end $$;

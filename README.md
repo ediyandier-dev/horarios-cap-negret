@@ -47,6 +47,8 @@ Los trabajadores piden desde Mi horario un día libre, un cambio de horario (con
 
 Las solicitudes se guardan en Supabase: las tablas no se pueden leer directamente, solo a través de funciones. Cada trabajador solo ve las suyas y solo quien tiene la clave de administración del servidor ve todas.
 
+Los trabajadores pueden añadir un **justificante** (foto o PDF) al pedir algo o después. En el panel se abre con "Ver justificante" y se borra con "Borrar justificante" (dos clics). Pueden contener datos de salud: bórralos cuando ya no hagan falta.
+
 WhatsApp solo se usa para enviar a cada trabajador su código (Plantilla → móvil → Enviar código).
 
 ## Conectar el servidor (una sola vez por ordenador)

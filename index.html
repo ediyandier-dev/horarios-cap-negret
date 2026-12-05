@@ -204,6 +204,7 @@ table.g{border-collapse:separate;border-spacing:0;width:100%;min-width:860px}
 .sol .q{margin:4px 0;white-space:pre-wrap;overflow-wrap:anywhere}
 .sol .st{display:inline-block;font-size:13px;font-weight:700;border-radius:99px;padding:2px 10px;background:var(--bg)}
 .sol .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.sol .acts input{flex:1 1 220px}
+.jus{margin:8px 0 2px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}.jus button{min-height:36px;padding:4px 10px;font-size:14px}
 .ok-b{background:#1f8f4e;color:#fff;border-color:#1f8f4e;font-weight:600}
 .warn-t{color:var(--warn);font-weight:600}
 </style>
@@ -290,6 +291,11 @@ table.g{border-collapse:separate;border-spacing:0;width:100%;min-width:860px}
   .g tr.gh td{background:#fff;color:#000;border-bottom:2px solid #000}.cov td{background:#fff;color:#000}
 }
 </style>
+<div class="dlg" id="jdlg" hidden role="dialog" aria-modal="true" aria-labelledby="jT">
+  <div style="width:min(900px,100%)"><h4 id="jT">Justificante</h4><p id="jS"></p>
+  <div id="jV" style="max-height:70vh;overflow:auto;background:var(--card);border-radius:10px;display:grid;place-items:center"></div>
+  <div class="bar" style="margin:10px 0 0"><a id="jDl" class="bkimp" download>Descargar</a><button id="jX">Cerrar</button></div></div>
+</div>
 <div class="dlg" id="vdlg" hidden role="dialog" aria-modal="true" aria-labelledby="vT">
   <div><h4 id="vT"></h4><p id="vS"></p>
   <ul id="vL" style="list-style:none;padding:0;margin:0 0 10px;display:grid;gap:6px"></ul>
@@ -783,11 +789,11 @@ $('srvF').onsubmit=async ev=>{ev.preventDefault();const st=$('srvSt');st.textCon
     try{localStorage.setItem('hcn-chat',JSON.stringify(c));localStorage.setItem('hcn-srv',$('srvC').value)}catch(_){}
     $('srvC').value='';st.textContent='Conectado. Pulsa “Publicar horarios” para que los trabajadores vean su horario y puedan enviar solicitudes.';loadSols();pubState();syncPull()}
   catch(err){cfg=old;st.textContent='No se pudo conectar: '+err.message}};
-let SOLS=[],TOK={};
+let SOLS=[],TOK={},JUS={};
 const TIPO={libre:'Día libre',cambio:'Cambio de horario',vac:'Vacaciones'};
 async function loadSols(){if(!cfg||!cfg.url||!srvKey())return;
   try{const toks=await Promise.all(S.emps.map(async e=>[await tokenOf(e.code),e]));TOK=Object.fromEntries(toks);
-    SOLS=await rpc('admin_solicitudes',{p_clave:srvKey()});const n=SOLS.filter(x=>x.estado==='pendiente').length;
+    SOLS=await rpc('admin_solicitudes',{p_clave:srvKey()});try{JUS=Object.fromEntries((await rpc('admin_justificantes',{p_clave:srvKey()})).map(j=>[Number(j.solicitud_id),j]))}catch(_){JUS={}}const n=SOLS.filter(x=>x.estado==='pendiente').length;
     const bd=$('solBadge');bd.hidden=!n;bd.textContent=n;if(!$('sol').hidden)drawSols();$('solSt').textContent=''}
   catch(err){$('solSt').textContent='No se pudieron cargar: '+err.message}}
 const fdd=k=>k?fdate(k):'';
@@ -799,12 +805,26 @@ function drawSols(){const f=$('solF').value,L=$('solL');
 <div class="meta">${esc(fdd(x.desde))}${x.hasta&&x.hasta!==x.desde?' → '+esc(fdd(x.hasta)):''} · enviada el ${c.getDate()}/${c.getMonth()+1} ${String(c.getHours()).padStart(2,'0')}:${String(c.getMinutes()).padStart(2,'0')}</div>
 ${x.horario?`<p class="q"><b>Horario que pide:</b> ${esc(x.horario)}</p>`:''}${x.motivo?`<p class="q"><b>Motivo:</b> ${esc(x.motivo)}</p>`:''}
 <span class="st">${x.estado==='pendiente'?'Pendiente':x.estado==='aprobada'?'Aprobada':'Rechazada'}</span>${x.respuesta?` <span class="hint">Respuesta: ${esc(x.respuesta)}</span>`:''}
+${JUS[x.id]?`<div class="jus">📎 <button type="button" data-j="ver">Ver justificante</button> <span class="hint">${esc(JUS[x.id].nombre)} · ${new Date(JUS[x.id].subido).getDate()}/${new Date(JUS[x.id].subido).getMonth()+1}</span> <button type="button" class="del" data-j="borrar">Borrar justificante</button></div>`:''}
 ${x.estado==='pendiente'?`<div class="acts"><input type="text" maxlength="300" placeholder="Respuesta (opcional)" aria-label="Respuesta"><button class="ok-b" data-a="aprobada">Aprobar</button><button data-a="rechazada">Rechazar</button></div>`:`<div class="acts"><button data-a="pendiente">Volver a pendiente</button></div>`}</article>`}).join(''):'<p class="hint">No hay solicitudes aquí.</p>'}
 function applySol(x){const e=TOK[x.token];if(!e)return'';
   if(x.tipo==='vac'){e.vac.push([x.desde,x.hasta||x.desde]);e.vac.sort((a,b)=>a[0]<b[0]?-1:1);save();return'Vacaciones añadidas a '+e.n+'.'}
   if(x.tipo==='libre'){let dt=new Date(+x.desde.slice(0,4),+x.desde.slice(5,7)-1,+x.desde.slice(8,10));const end=x.hasta||x.desde;
     for(let n=0;n<31&&key(dt)<=end;n++){S.ov[key(mondayOf(dt))+'|'+e.id+'|'+((dt.getDay()+6)%7)]='L';dt=addD(dt,1)}save();return'Día libre puesto en el cuadrante de '+e.n+'.'}
   return'Recuerda cambiar el turno de '+e.n+' en el cuadrante (pestaña Semana).'}
+$('solL').addEventListener('click',async ev=>{const b=ev.target.closest('[data-j]');if(!b)return;const id=+b.closest('.sol').dataset.id,st=$('solSt');
+  if(b.dataset.j==='borrar'){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='¿Seguro? Pulsa otra vez';return}
+    try{await rpc('admin_borrar_justificante',{p_clave:srvKey(),p_solicitud:id});await loadSols();drawSols();st.textContent='Justificante borrado.'}catch(err){st.textContent='No se pudo borrar: '+err.message}return}
+  st.textContent='Abriendo justificante…';
+  try{const j=await rpc('admin_ver_justificante',{p_clave:srvKey(),p_solicitud:id});if(!j){st.textContent='Ese justificante ya no existe.';return}
+    const bin=Uint8Array.from(atob(j.datos),c=>c.charCodeAt(0)),url=URL.createObjectURL(new Blob([bin],{type:j.tipo}));
+    const x=SOLS.find(s=>s.id===id),e=TOK[x.token];$('jT').textContent='Justificante · '+(e?e.n:x.nombre);$('jS').textContent=j.nombre;
+    $('jV').innerHTML='';if(j.tipo==='application/pdf'){const f=document.createElement('iframe');f.src=url;f.title=j.nombre;f.style.cssText='width:100%;height:65vh;border:0';$('jV').append(f)}
+    else{const im=document.createElement('img');im.src=url;im.alt='Justificante de '+(e?e.n:x.nombre);im.style.cssText='max-width:100%;height:auto';$('jV').append(im)}
+    $('jDl').href=url;$('jDl').download=j.nombre;$('jdlg').hidden=false;st.textContent=''}
+  catch(err){st.textContent='No se pudo abrir: '+err.message}});
+$('jX').onclick=()=>{$('jdlg').hidden=true;$('jV').innerHTML=''};
+$('jdlg').onclick=ev=>{if(ev.target.id==='jdlg'){$('jdlg').hidden=true;$('jV').innerHTML=''}};
 $('solL').onclick=async ev=>{const b=ev.target.closest('[data-a]');if(!b)return;const art=b.closest('.sol'),id=+art.dataset.id,x=SOLS.find(s=>s.id===id),inp=art.querySelector('input');
   b.disabled=true;try{await rpc('admin_resolver',{p_clave:srvKey(),p_id:id,p_estado:b.dataset.a,p_respuesta:inp?inp.value:''});
     const msg=b.dataset.a==='aprobada'?applySol(x):'';await loadSols();drawSols();$('solSt').textContent=(msg?msg+' ':'')+'Genera y sube horarios.json para que el trabajador lo vea en su horario.'}
