@@ -193,7 +193,7 @@ table.g{border-collapse:separate;border-spacing:0;width:100%;min-width:860px}
   </form>
   <div class="bar"><input id="q2" class="grow" type="search" placeholder="Buscar en la plantilla…" aria-label="Buscar en la plantilla"><span class="hint" id="cnt"></span></div>
   <table class="emps"><thead><tr><th>Nombre</th><th>Departamento</th><th>Turno</th><th>Carné</th><th>Días libres fijos</th><th>Puede cubrir</th><th></th></tr></thead><tbody id="empB"></tbody></table>
-  <p class="hint">“Puede cubrir”: la app pone a esa persona automáticamente cuando un puesto se queda por debajo de su mínimo (libra la encargada, mantenimiento, logística, faltan chóferes a las 05:00 o lavanderos), siempre que pueda dejar su puesto y descanse 12 h. “Carné” solo aplica a chóferes. Chóferes y logística libran el domingo y tienen un fin de semana libre cada 4 semanas. Los lavanderos libran sus 2 días entre semana y tienen un fin de semana libre cada 6 semanas (esa semana trabajan sus días libres habituales) (se ajusta en “Turnos y reglas”). “Rota” alterna mañana y tarde cada semana. En chóferes, “Rota” reparte quién entra a las 05:00. “Fijo” deja siempre el mismo turno.</p>
+  <p class="hint"><b>Quién cubre a quién:</b> chóferes entre ellos y su encargado · logística: 1º el encargado de chóferes, 2º oficina (solo de lunes a viernes) · encargadas de lavandería: solo lavanderos · mantenimiento: solo lavanderos hombres (marca ♂ en los que valgan).<br>“Puede cubrir”: la app pone a esa persona automáticamente cuando un puesto se queda por debajo de su mínimo (libra la encargada, mantenimiento, logística, faltan chóferes a las 05:00 o lavanderos), siempre que pueda dejar su puesto y descanse 12 h. “Carné” solo aplica a chóferes. Chóferes y logística libran el domingo y tienen un fin de semana libre cada 4 semanas. Los lavanderos libran sus 2 días entre semana y tienen un fin de semana libre cada 6 semanas (esa semana trabajan sus días libres habituales) (se ajusta en “Turnos y reglas”). “Rota” alterna mañana y tarde cada semana. En chóferes, “Rota” reparte quién entra a las 05:00. “Fijo” deja siempre el mismo turno.</p>
 </section>
 
 <style>
@@ -339,7 +339,7 @@ function seed(){
   add('Ruslan','cho','fijo','A',[6]);add('Paco','cho','fijo','A',[6]);add('Abraham','cho','fijo','A',[6]);
   add('Chófer 4','cho','rota','B',[6]);add('Chófer 5','cho','rota','B',[6]);
   add('Juan (encargado)','cho','fijo','A',[6]);
-  e.filter(x=>x.g==='cho').forEach((x,k)=>x.v=(k<3||/^Juan/.test(x.n))?'cf':'f');
+  e.filter(x=>x.g==='cho').forEach((x,k)=>x.v=(k<3||/^Juan/.test(x.n))?'cf':'f');e.forEach(x=>{if(/^Juan/.test(x.n)){x.jefe=1;x.cub=['log']}if(x.g==='ofi')x.cub=['log']});
   add('Logística mañana','log','fijo','M',[6]);
   add('Logística tarde','log','fijo','T',[6]);
   add('Oficina 1','ofi','fijo','O',[5,6]);
@@ -348,8 +348,8 @@ function seed(){
   add('Encargada tarde','enc','fijo','T',[3,4]);
   for(let k=1;k<=37;k++)add('Lavandero '+k,'lav','rota','M',[(k-1)%4,(k-1)%4+1]);
   add('Mantenimiento','man','fijo','M',[6]);
-  const L=n=>e.find(x=>x.n===n);L('Lavandero 1').cub=['enc'];L('Lavandero 2').cub=['enc'];L('Lavandero 3').cub=['enc','man'];L('Lavandero 4').cub=['log'];L('Lavandero 5').cub=['log','man'];L('Lavandero 6').cub=['enc','man'];for(const k of[1,3,6]){const x=L('Lavandero '+k);x.m='fijo';x.f='M'}const l2=L('Lavandero 2');l2.m='fijo';l2.f='T';
-  return {v:15,vac:{days:30,mode:'nat',phone:''},dbl:{on:1,day:5},dblG:{cho:{on:1,day:5,cyc:4},log:{on:1,day:5,cyc:4},lav:{on:1,mode:'finde',cyc:6},man:{on:1,day:5,cyc:4}},minCam:1,emps:e,sh:JSON.parse(JSON.stringify(DEF_SH)),min:JSON.parse(JSON.stringify(DEF_MIN)),openG:JSON.parse(JSON.stringify(DEF_OPEN)),ov:{}};
+  const L=n=>e.find(x=>x.n===n);L('Lavandero 1').cub=['enc'];L('Lavandero 2').cub=['enc'];L('Lavandero 3').cub=['enc','man'];e.forEach(x=>{if(x.g==='ofi')x.cub=['log']});L('Lavandero 4').cub=['enc'];L('Lavandero 5').cub=['man'];L('Lavandero 6').cub=['enc','man'];for(const k of[1,3,6]){const x=L('Lavandero '+k);x.m='fijo';x.f='M'}const l2=L('Lavandero 2');l2.m='fijo';l2.f='T';
+  return {v:16,vac:{days:30,mode:'nat',phone:''},dbl:{on:1,day:5},dblG:{cho:{on:1,day:5,cyc:4},log:{on:1,day:5,cyc:4},lav:{on:1,mode:'finde',cyc:6},man:{on:1,day:5,cyc:4}},minCam:1,emps:e,sh:JSON.parse(JSON.stringify(DEF_SH)),min:JSON.parse(JSON.stringify(DEF_MIN)),openG:JSON.parse(JSON.stringify(DEF_OPEN)),ov:{}};
 }
 let S;
 try{S=JSON.parse(localStorage.getItem('hcn'))}catch(_){}
@@ -386,6 +386,7 @@ if((S.v||1)<12){S.emps.forEach(e=>{if(e.g==='man')e.off=e.off.filter(d=>d!==5);i
 {const used=new Set();let ch=false;S.emps.forEach(e=>{while(!e.code||used.has(e.code)){e.code=newCode();ch=true}used.add(e.code)});if(ch)try{localStorage.setItem('hcn',JSON.stringify(S))}catch(_){}}
 if(!S.vac)S.vac={days:30,mode:'nat'};if(!S.appUrl)S.appUrl=DEF_URL;S.emps.forEach(e=>{if(!e.vac)e.vac=[]});if((S.v||1)<14)S.v=14;
 if(S.v<15){const O=S.sh.ofi&&S.sh.ofi.O;if(O&&O.s==='08:30'&&O.e==='17:30'){O.e='16:30';O.b=0}S.v=15}
+mig16();
 for(const[g]of GROUPS){if(!S.sh[g])S.sh[g]=JSON.parse(JSON.stringify(DEF_SH[g]));if(!S.min[g])S.min[g]={...DEF_MIN[g]}}
 const save=()=>{try{localStorage.setItem('hcn',JSON.stringify(S));localStorage.setItem('hcn-dirty','1');localStorage.setItem('hcn-unsynced','1')}catch(_){}if(typeof pubState==='function')pubState();if(typeof syncSoon==='function')syncSoon()};
 
@@ -415,7 +416,7 @@ function plan(M=mon){
     list.forEach((e,i)=>{
       P[e.id]=DS.map((_,d)=>{
         if(onVac(e,key(addD(M,d))))return'V';
-        const db=S.dblG[g],cy=(db&&db.cyc)||4,mine=db&&db.on&&((wk%cy)+cy)%cy===i%cy;
+        const db=S.dblG[g],cy=(db&&db.cyc)||4,mine=db&&db.on&&((wk%cy)+cy)%cy===dblSlot(e,i,cy);
         if(!S.openG[g][d])return'L';
         if(mine&&db.mode==='finde'){if(d===5||d===6)return'D'}
         else if(e.off.includes(d))return'L';
@@ -438,6 +439,11 @@ function plan(M=mon){
   cover(P,wk,K);
   return P;
 }
+// Quién puede cubrir qué (círculo laboral): lavanderos → encargadas y mantenimiento; encargado de chóferes y oficina → logística
+// El encargado de chóferes cubre logística: su fin de semana libre no coincide con el de logística
+function dblSlot(e,i,cy){if(!e.jefe)return i%cy;const lg=S.emps.filter(x=>x.g==='log'),lc=(S.dblG.log&&S.dblG.log.cyc)||4;if(lc!==cy)return i%cy;const used=new Set(lg.map((_,k)=>k%cy));if(!used.has(i%cy))return i%cy;for(let k=0;k<cy;k++)if(!used.has(k))return k;return i%cy}
+function mig16(){if((S.v||1)>=16)return;S.emps.forEach(e=>{if(e.g==='cho'&&/^Juan/.test(e.n))e.jefe=1;const was=(e.cub||[]).length;e.cub=(e.cub||[]).filter(g=>allowT(e).includes(g));if((e.jefe||e.g==='ofi')&&!e.cub.includes('log'))e.cub.push('log');if(was&&!e.cub.length&&e.g==='lav')e.cub=e.n==='Lavandero 5'?['man']:['enc']});S.v=16}
+function allowT(e){if(e.g==='lav')return['enc','man'];if(e.g==='cho'&&e.jefe)return['log'];if(e.g==='ofi')return['log'];return[]}
 function restOK(e,P,d,ns){
   const pv=d>0?shOf(e,P[e.id][d-1]):null,nx=d<6?shOf(e,P[e.id][d+1]):null;
   const end=x=>{let t=mins(x.e);if(t<=mins(x.s))t+=1440;return t};
@@ -452,13 +458,17 @@ function cover(P,wk,K){
       if(!S.openG[g][d])continue;
       let n=S.emps.filter(e=>(e.g===g&&P[e.id][d]===c)||P[e.id][d]===g+':'+c).length;
       if(n>=m)continue;
-      const cs=S.emps.filter(e=>e.g!==g&&(e.cub||[]).includes(g)&&!S.ov[K+'|'+e.id+'|'+d]&&S.sh[e.g][P[e.id][d]]);
-      const st=cs.length?((wk+d)%cs.length+cs.length)%cs.length:0;
-      for(let j=0;j<cs.length&&n<m;j++){
-        const e=cs[(st+j)%cs.length],own=P[e.id][d],om=(S.min[e.g]||{})[own]||0;
-        if(S.emps.filter(x=>x.g===e.g&&P[x.id][d]===own).length-1<om)continue;
-        if(!restOK(e,P,d,S.sh[g][c]))continue;
-        P[e.id][d]=g+':'+c;n++;
+      const all=S.emps.filter(e=>e.g!==g&&(e.cub||[]).includes(g)&&allowT(e).includes(g)&&!S.ov[K+'|'+e.id+'|'+d]&&S.sh[e.g][P[e.id][d]]);
+      const PRI={log:['cho','ofi']},tiers=PRI[g]?PRI[g].map(t=>all.filter(e=>e.g===t)):[all];
+      for(const cs of tiers){
+        const st=cs.length?((wk+d)%cs.length+cs.length)%cs.length:0;
+        for(let j=0;j<cs.length&&n<m;j++){
+          const e=cs[(st+j)%cs.length],own=P[e.id][d],om=(S.min[e.g]||{})[own]||0;
+          if(S.emps.filter(x=>x.g===e.g&&P[x.id][d]===own).length-1<om)continue;
+          if(!restOK(e,P,d,S.sh[g][c]))continue;
+          P[e.id][d]=g+':'+c;n++;
+        }
+        if(n>=m)break;
       }
     }
   }
@@ -574,16 +584,17 @@ function renderEmps(){
 <div style="display:flex;gap:6px;margin-top:4px"><input type="tel" inputmode="tel" data-k="tel" value="${esc(e.tel||"")}" placeholder="Móvil (34600…)" aria-label="Móvil de ${esc(e.n)}" style="flex:1;min-height:36px;font-size:14px"><a class="wa" href="${e.tel?waCode(e):"#"}" target="_blank" rel="noopener" aria-disabled="${!e.tel}">Enviar código</a></div></td>
 <td><select data-k="g" aria-label="Departamento">${GROUPS.map(([g,n])=>`<option value="${g}"${g===e.g?' selected':''}>${n}</option>`).join('')}</select></td>
 <td><select data-k="mf" aria-label="Turno">${e.g==='ofi'?'':`<option value="rota"${e.m==='rota'?' selected':''}>Rota</option>`}${Object.entries(sh).map(([c,s])=>`<option value="${c}"${e.m==='fijo'&&e.f===c?' selected':''}>Fijo ${s.s}</option>`).join('')}</select></td>
-<td>${e.g==='cho'?`<select data-k="v" aria-label="Carné"><option value="cf"${e.v==='cf'?' selected':''}>Camión y furgoneta</option><option value="f"${e.v!=='cf'?' selected':''}>Solo furgoneta</option></select>`:''}</td>
+<td>${e.g==='cho'?`<select data-k="v" aria-label="Carné"><option value="cf"${e.v==='cf'?' selected':''}>Camión y furgoneta</option><option value="f"${e.v!=='cf'?' selected':''}>Solo furgoneta</option></select><label style="display:block;white-space:nowrap;margin-top:4px"><input type="checkbox" data-k="jefe"${e.jefe?' checked':''}> Encargado</label>`:''}</td>
 <td class="o"><div class="offs">${DS.map((l,d)=>`<button type="button" data-off="${d}" aria-pressed="${e.off.includes(d)}" aria-label="Libre ${DAYS[d]}">${l}</button>`).join('')}</div></td>
-<td class="o"><div class="offs">${GROUPS.filter(([g])=>g!==e.g).map(([g,gn])=>`<button type="button" data-cub="${g}" aria-pressed="${(e.cub||[]).includes(g)}" aria-label="Puede cubrir ${gn}">${CUBL[g]}</button>`).join('')}</div></td>
+<td class="o"><div class="offs">${allowT(e).length?allowT(e).map(g=>`<button type="button" data-cub="${g}" aria-pressed="${(e.cub||[]).includes(g)}" aria-label="Puede cubrir ${GN[g]}"${g==='man'?' title="Márcalo solo en lavanderos hombres"':''}>${CUBL[g]}${g==='man'?' ♂':''}</button>`).join(''):'<span style="color:#888">—</span>'}</div></td>
 <td><button type="button" data-vac="1" style="white-space:nowrap">Vacaciones · ${vacDates(e,new Date().getFullYear()).length}/${S.vac.days}</button> <button type="button" class="del" data-del="1">Quitar</button></td></tr>`}).join('');
 }
 $('empB').addEventListener('change',ev=>{
   const tr=ev.target.closest('tr'),e=S.emps.find(x=>x.id===tr.dataset.id),k=ev.target.dataset.k;
   if(k==='n')e.n=ev.target.value.trim()||e.n;
-  if(k==='g'){e.g=ev.target.value;if(e.g==='cho'&&!e.v)e.v='f';const c=Object.keys(S.sh[e.g]);e.f=c[0];e.m=e.g==='ofi'?'fijo':'rota';renderEmps()}
+  if(k==='g'){e.g=ev.target.value;if(e.g==='cho'&&!e.v)e.v='f';const c=Object.keys(S.sh[e.g]);e.f=c[0];e.m=e.g==='ofi'?'fijo':'rota';if(e.g!=='cho')e.jefe=0;e.cub=(e.cub||[]).filter(x=>allowT(e).includes(x));renderEmps()}
   if(k==='v')e.v=ev.target.value;
+  if(k==='jefe'){e.jefe=ev.target.checked?1:0;e.cub=e.jefe?['log']:[];renderEmps()}
   if(k==='tel'){e.tel=ev.target.value.replace(/[^0-9]/g,'');ev.target.value=e.tel;const a=tr.querySelector('.wa');a.href=e.tel?waCode(e):'#';a.setAttribute('aria-disabled',!e.tel)}
   if(k==='mf'){if(ev.target.value==='rota')e.m='rota';else{e.m='fijo';e.f=ev.target.value}}
   save();
@@ -693,7 +704,7 @@ let syncT=null,syncBusy=false,syncMsg='';
 const srvOn=()=>!!(cfg&&cfg.url&&srvKey());
 function syncInfo(t){syncMsg=t;pubState()}
 function syncSoon(){if(!srvOn())return;clearTimeout(syncT);syncInfo('Guardando…');syncT=setTimeout(syncPush,1500)}
-function adopt(r){S=r.datos;try{localStorage.setItem('hcn',JSON.stringify(S))}catch(_){}LS('hcn-ver',String(r.version));LS('hcn-unsynced',null);
+function adopt(r){S=r.datos;mig16();try{localStorage.setItem('hcn',JSON.stringify(S))}catch(_){}LS('hcn-ver',String(r.version));LS('hcn-unsynced',null);
   const t=tabs.includes(location.hash.slice(1))?location.hash.slice(1):'semana';show(t)}
 function conflict(r){const b=$('syncBar'),t=new Date(r.actualizado);b.hidden=false;
   b.innerHTML='<p><b>Otra persona ha guardado cambios</b> en el servidor ('+t.getDate()+'/'+(t.getMonth()+1)+' a las '+String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0')+') mientras tú también cambiabas cosas. ¿Con qué versión te quedas?</p>';
