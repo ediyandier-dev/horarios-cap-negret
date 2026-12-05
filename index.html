@@ -737,7 +737,7 @@ const waCode=e=>'https://wa.me/'+e.tel+'?text='+encodeURIComponent('Hola '+e.n.s
 // ---------- Servidor y solicitudes ----------
 const srvKey=()=>{try{return localStorage.getItem('hcn-srv')||''}catch(_){return''}};
 async function rpc(fn,args){if(!cfg||!cfg.url)throw new Error('sin servidor');
-  const r=await fetch(cfg.url+'/rest/v1/rpc/'+fn,{method:'POST',headers:{'Content-Type':'application/json',apikey:cfg.key,Authorization:'Bearer '+cfg.key},body:JSON.stringify(args)});
+  const r=await fetch(cfg.url+'/rest/v1/rpc/'+fn,{method:'POST',headers:Object.assign({'Content-Type':'application/json',apikey:cfg.key},/^eyJ/.test(cfg.key)?{Authorization:'Bearer '+cfg.key}:{}),body:JSON.stringify(args)});
   const t=await r.text();if(!r.ok){let m='Error '+r.status;try{m=JSON.parse(t).message||m}catch(_){}throw new Error(m)}return t?JSON.parse(t):null}
 const sha=async t=>hx(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)));
 const tokenOf=c=>sha('hcn:'+c.toUpperCase());
