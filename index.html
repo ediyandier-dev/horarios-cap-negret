@@ -278,6 +278,11 @@ th .fe{display:block;color:var(--red);font-size:11px;font-weight:700}
     </form>
     <p class="hint" id="srvSt"></p>
   </div>
+  <div class="box" style="margin-top:18px;max-width:520px"><h3>Avisos de solicitudes</h3>
+    <p class="hint" id="avT" style="margin:0 0 10px"></p>
+    <button type="button" class="save" id="avB" hidden></button>
+    <p class="hint">Actívalo en cada aparato donde quieras recibirlos (móvil y ordenador). En iPhone, añade antes el panel a la pantalla de inicio y ábrelo desde ese icono.</p>
+  </div>
   <div class="box" style="margin-top:18px;max-width:520px"><h3>Contraseña de administrador</h3>
     <form id="pwF" class="setup">
       <label for="pwOld">Contraseña actual</label><input id="pwOld" type="password" autocomplete="current-password" required>
@@ -687,7 +692,7 @@ function dblHtml(g){const o=S.dblG[g],gn=GN[g];
   return`<div class="row2" data-g="${g}" data-c="dbl" style="flex-wrap:wrap">Descanso doble: <select data-f="dbl" aria-label="Descanso doble ${gn}">${opts.map(([v,l])=>`<option value="${v}"${o.on&&(o.mode==='finde'||o.day===+v)?' selected':''}>${l}</option>`).join('')}<option value="off"${o.on?'':' selected'}>Desactivado</option></select> cada <input type="number" min="2" max="12" data-f="cyc" value="${o.cyc||4}" aria-label="Cada cuántas semanas ${gn}"> semanas</div>`}
 function renderShifts(){
   bkInfo();
-  renderFest();$('bOn').value=S.bolsa&&S.bolsa.on?'1':'0';$('bIni').value=S.bolsa?S.bolsa.ini:'';$('bH').value=S.bolsa?S.bolsa.h:40;
+  renderFest();setTimeout(avDraw,0);$('bOn').value=S.bolsa&&S.bolsa.on?'1':'0';$('bIni').value=S.bolsa?S.bolsa.ini:'';$('bH').value=S.bolsa?S.bolsa.h:40;
   $('vDays').value=S.vac.days;$('vMode').value=S.vac.mode;$('vUrl').value=S.appUrl;
   if(cfg&&cfg.url){$('srvU').value=cfg.url;$('srvK').value=cfg.key;$('srvSt').textContent=srvKey()?'Conectado.':'Falta la clave de administración del servidor.'}
   $('openD').innerHTML=GROUPS.map(([g,gn])=>`<div class="row2" style="flex-wrap:wrap;margin-bottom:8px"><span style="flex:0 0 12em">${gn}</span><div class="offs">${DS.map((l,d)=>`<button type="button" data-g="${g}" data-d="${d}" aria-pressed="${!!S.openG[g][d]}" aria-label="${gn} trabaja ${DAYS[d]}">${l}</button>`).join('')}</div></div>`).join('');
@@ -835,6 +840,28 @@ async function avisar(tipo,tokens){if(!cfg||!cfg.url||!srvKey()||!tokens.length)
 async function cambiados(){let old={};try{old=JSON.parse(localStorage.getItem('hcn-sig'))||{}}catch(_){}const out=[];
   for(const c in NEWSIG){const o=old[c],n=NEWSIG[c];if(!o)continue;if(Object.keys(n).some(k=>k in o&&o[k]!==n[k]))out.push(await tokenOf(c))}
   try{localStorage.setItem('hcn-sig',JSON.stringify(NEWSIG))}catch(_){}return out}
+// ---- avisos al administrador (solicitudes nuevas)
+const VAPID='BJj5DCwgOnisnZC8sLGE6YB_8-HyCAMuXLNmcqAj3RWflDjqZRwO6DFODWkIve8a-4oLhqemfYEVZWqymHpKM5c';
+const pushOK=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+const isIOS=()=>/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const isApp=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const u8=b=>{const p='='.repeat((4-b.length%4)%4),r=atob((b+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(r,c=>c.charCodeAt(0))};
+async function avSub(){if(!pushOK())return null;const r=await navigator.serviceWorker.getRegistration();return r?r.pushManager.getSubscription():null}
+async function avDraw(msg){const t=$('avT'),b=$('avB');if(!t)return;b.hidden=true;
+  if(!cfg||!cfg.url||!srvKey()){t.textContent='Conecta antes el servidor (arriba).';return}
+  if(!pushOK()){t.textContent=isIOS()&&!isApp()?'En iPhone: pulsa Compartir → “Añadir a pantalla de inicio”, abre el panel desde ese icono y activa aquí los avisos.':'Este navegador no permite avisos.';return}
+  if(Notification.permission==='denied'){t.textContent='🔕 Has bloqueado los avisos en este navegador. Actívalos en sus ajustes para esta página.';return}
+  let sub=null;try{sub=await avSub()}catch(_){}
+  if(sub){t.textContent=msg||'🔔 Avisos activados en este aparato: te llegará “Nueva solicitud” aunque el panel esté cerrado.';b.textContent='Desactivar en este aparato';b.dataset.a='off'}
+  else{t.textContent=msg||'Recibe un aviso cuando un trabajador mande una solicitud, aunque el panel esté cerrado.';b.textContent='🔔 Recibir avisos de solicitudes';b.dataset.a='on'}b.hidden=false}
+$('avB').onclick=async()=>{const b=$('avB');b.disabled=true;
+  try{if(b.dataset.a==='on'){const reg=await navigator.serviceWorker.register('sw.js');await navigator.serviceWorker.ready;
+      const perm=await Notification.requestPermission();if(perm!=='granted'){await avDraw();return}
+      let sub=await reg.pushManager.getSubscription();if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(VAPID)});
+      const ok=await rpc('admin_guardar_aviso',{p_clave:srvKey(),p_sub:sub.toJSON()});await avDraw(ok?'🔔 Avisos activados en este aparato: te llegará “Nueva solicitud” aunque el panel esté cerrado.':'No se pudieron activar.')}
+    else{const sub=await avSub();if(sub){try{await rpc('admin_borrar_aviso',{p_clave:srvKey(),p_endpoint:sub.endpoint})}catch(_){}await sub.unsubscribe()}await avDraw('Avisos desactivados en este aparato.')}}
+  catch(err){await avDraw('No se pudieron activar los avisos: '+err.message)}finally{b.disabled=false}};
+async function avSync(){try{if(!cfg||!cfg.url||!srvKey()||!pushOK()||Notification.permission!=='granted')return;const sub=await avSub();if(sub)await rpc('admin_guardar_aviso',{p_clave:srvKey(),p_sub:sub.toJSON()})}catch(_){}}
 async function exportWorkers(weeks=8,onp){NEWSIG={};
   const it=120000,salt=crypto.getRandomValues(new Uint8Array(16)),te=new TextEncoder();
   const M0=mondayOf(new Date()),W=[];for(let w=0;w<weeks;w++){const M=addD(M0,7*w);W.push({M,P:plan(M)})}
@@ -942,6 +969,7 @@ $('solL').onclick=async ev=>{const b=ev.target.closest('[data-a]');if(!b)return;
 $('solBanB').onclick=()=>{show('sol');$('solF').value='pendiente';drawSols();window.scrollTo(0,0)};
 $('solF').onchange=drawSols;$('solR').onclick=()=>{$('solSt').textContent='Actualizando…';loadSols().then(drawSols)};
 function renderSols(){drawSols();loadSols()}
+setTimeout(avSync,3000);
 setInterval(()=>{if(!document.documentElement.classList.contains('locked'))loadSols()},60000);
 
 const tabs=['semana','persona','plantilla','sol','turnos'];

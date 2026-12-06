@@ -346,3 +346,61 @@ revoke all on function public.admin_vapid(text) from public;
 revoke all on function public.admin_vapid(text) from authenticated;
 grant execute on function public.admin_vapid(text) to anon;
 -- Las claves de envío (vapid_pub / vapid_priv) se guardan en la tabla config. La función de envío está en supabase/functions/avisar.
+
+-- 7) Avisos al administrador (aplicado como migración avisos_admin_solicitudes)
+alter table public.solicitudes add column if not exists avisado boolean not null default true;
+alter table public.solicitudes alter column avisado set default false;
+
+create or replace function public.admin_guardar_aviso(p_clave text, p_sub jsonb) returns boolean
+language plpgsql security definer set search_path = public as $$
+begin
+  if not hcn_es_admin(p_clave) then raise exception 'clave incorrecta'; end if;
+  if coalesce(p_sub->>'endpoint','') !~ '^https://' or length(p_sub::text) > 4000 then return false; end if;
+  insert into avisos(endpoint, token, sub) values (p_sub->>'endpoint', 'admin', p_sub)
+    on conflict (endpoint) do update set token = 'admin', sub = excluded.sub, creado = now();
+  delete from avisos where token = 'admin' and endpoint not in
+    (select endpoint from avisos where token = 'admin' order by creado desc limit 10);
+  return true;
+end $$;
+
+create or replace function public.admin_borrar_aviso(p_clave text, p_endpoint text) returns boolean
+language plpgsql security definer set search_path = public as $$
+begin
+  if not hcn_es_admin(p_clave) then raise exception 'clave incorrecta'; end if;
+  delete from avisos where token = 'admin' and endpoint = p_endpoint; return found;
+end $$;
+
+-- Solo la usa la función de envío del servidor (clave interna de Supabase), nunca el navegador.
+-- Marca como avisadas las solicitudes recientes de ese trabajador y devuelve a quién avisar.
+create or replace function public.sistema_aviso_nueva(p_token text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare s jsonb;
+begin
+  with m as (update solicitudes set avisado = true
+             where token = p_token and avisado = false and estado = 'pendiente' and creado > now() - interval '15 minutes'
+             returning nombre, tipo)
+  select coalesce(jsonb_agg(jsonb_build_object('nombre', nombre, 'tipo', tipo)), '[]') into s from m;
+  if jsonb_array_length(s) = 0 then return jsonb_build_object('sols', s, 'subs', '[]'::jsonb); end if;
+  return jsonb_build_object('sols', s,
+    'subs', (select coalesce(jsonb_agg(jsonb_build_object('endpoint', endpoint, 'sub', sub)), '[]') from avisos where token = 'admin'),
+    'vapid', jsonb_build_object('pub', (select v from config where k = 'vapid_pub'), 'priv', (select v from config where k = 'vapid_priv')));
+end $$;
+
+create or replace function public.sistema_borrar_avisos(p_endpoints text[]) returns integer
+language plpgsql security definer set search_path = public as $$
+declare n integer;
+begin delete from avisos where endpoint = any(p_endpoints); get diagnostics n = row_count; return n; end $$;
+
+do $$ declare f text; begin
+  foreach f in array array['public.admin_guardar_aviso(text, jsonb)','public.admin_borrar_aviso(text, text)'] loop
+    execute 'revoke all on function ' || f || ' from public';
+    execute 'revoke all on function ' || f || ' from authenticated';
+    execute 'grant execute on function ' || f || ' to anon';
+  end loop;
+  foreach f in array array['public.sistema_aviso_nueva(text)','public.sistema_borrar_avisos(text[])'] loop
+    execute 'revoke all on function ' || f || ' from public';
+    execute 'revoke all on function ' || f || ' from anon';
+    execute 'revoke all on function ' || f || ' from authenticated';
+    if exists (select 1 from pg_roles where rolname = 'service_role') then execute 'grant execute on function ' || f || ' to service_role'; end if;
+  end loop;
+end $$;
